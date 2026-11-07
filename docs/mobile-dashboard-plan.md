@@ -1,7 +1,7 @@
 # Mobile dashboard plan — iPhone-first operator access
 
 **2026-11-07. P0 implemented and verified through the approved offline seams.**
-Real iPhone/browser qualification remains pending; coordinated rc.2 is in preparation;
+Real iPhone/browser qualification remains pending; coordinated rc.2 is built locally;
 this is not device usability, ingress, deployment or Live Readiness evidence.
 
 ## Why this exists
@@ -283,8 +283,8 @@ commit/tag/offline paired-build operation **only after all three ingress evidenc
 gaps close**. The owner-Mac HTTP-status check and all three scoped invitee TCP
 policy assertions are now closed by owner reports. The owner accepts the reported/
 expected phone 502 plus evaluated admin-console port restrictions as sufficient
-G6.2 origin-binding evidence, without extra Inspector/TCP capture. rc.2 preparation
-is authorized and underway; independent native/browser qualification remains G6.3.
+G6.2 origin-binding evidence, without extra Inspector/TCP capture. rc.2 is locally
+committed/tagged, built and validated; independent native/browser qualification remains G6.3.
 The protected ephemeral `g6-2-owner-checks.sh` helper supports owner-run capture,
 not automatic gate acceptance, policy edits, app installation or service startup.
 It is optional: the Mac check was performed directly in Terminal, without OpenCode
@@ -297,3 +297,19 @@ Still unproved: actual geometry/overflow, iOS focus zoom, safe-area behavior, to
 sizes, portrait/landscape/large-text usability, real account revocation/recovery
 and refresh behavior. P1/P2 are not implemented. G6.3 permissions and on-device
 evidence are still required; offline tests do not close those cases.
+
+### rc.2 release checkpoint
+
+Local annotated `v1.0.0-rc.2` binds frontend commit
+`8395a0924f67b4860236cae3c34f88c8d57f33fd` and the real origin
+`https://autofix-dashboard.taila1cbb8.ts.net`. Primary and held-fallback backend-
+adapter bundles were built offline and inspected against matching backend wheels/
+sdists. Both carry package version `1.0.0-rc.2`; the contract fingerprint above
+is unchanged. The guarded 98-case selection, TypeScript and ESLint passed again.
+
+Protected coordinated artifacts/manifest:
+`/tmp/opencode/live-readiness-g6-2-rc2-67ex6gsu/`.
+The backend ledger is
+`../gitlab-autofix/docs/live-readiness-g6-2-evidence.md` relative to this repository
+root. These final release notes follow the immutable tag and are not part of its
+built source identity. No remote, push, deployment or service start was performed.
