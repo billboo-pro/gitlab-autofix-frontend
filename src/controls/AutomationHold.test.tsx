@@ -5,9 +5,13 @@ import { describe, expect, it } from 'vitest'
 import App from '../App'
 import { MonitoringClient } from '../api/client'
 import { createFixtureBackend } from '../fixtures/backend'
+import { stubViewport } from '../test/viewport'
 
 describe('Automation Hold public dashboard seam', () => {
-  it.each(['operator', 'invitee'] as const)('gives %s the same hold control, never HTTP enable', async (username) => {
+  it.each([
+    ['operator', 'wide'], ['invitee', 'wide'], ['operator', 'phone'], ['invitee', 'phone'],
+  ] as const)('gives %s the same hold control on %s, never HTTP enable', async (username, layout) => {
+    stubViewport(layout === 'wide')
     const backend = createFixtureBackend({ authenticated: true, automationState: 'held' })
     const posts: { path: string; body: unknown }[] = []
     const client = new MonitoringClient((input, init) => {
@@ -31,8 +35,10 @@ describe('Automation Hold public dashboard seam', () => {
   })
 
   it.each([
-    ['held', '/', 'Review start'], ['draining', '/jobs/10', 'Cancel job'], ['unknown', '/budgets?project_id=123&mr_iid=69', 'Reset budget'],
-  ] as const)('keeps %s ordinary mutations blocked on %s', async (state, route, label) => {
+    ['held', '/', 'Review start', 'wide'], ['draining', '/jobs/10', 'Cancel job', 'wide'], ['unknown', '/budgets?project_id=123&mr_iid=69', 'Reset budget', 'wide'],
+    ['held', '/', 'Review start', 'phone'], ['draining', '/jobs/10', 'Cancel job', 'phone'], ['unknown', '/budgets?project_id=123&mr_iid=69', 'Reset budget', 'phone'],
+  ] as const)('keeps %s ordinary mutations blocked on %s (%s, %s)', async (state, route, label, layout) => {
+    stubViewport(layout === 'wide')
     const backend = createFixtureBackend({ authenticated: true, automationState: state })
     render(<MemoryRouter initialEntries={[route]}><App client={new MonitoringClient(backend.fetch)} mode="fixtures" /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: label })).toBeDisabled()

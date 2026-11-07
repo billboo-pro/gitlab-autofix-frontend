@@ -1,6 +1,8 @@
 # Mobile dashboard plan — iPhone-first operator access
 
-**2026-11-06. Planning only; no implementation started.**
+**2026-11-07. P0 implemented and verified through the approved offline seams.**
+Real iPhone/browser qualification remains pending; coordinated rc.2 is in preparation;
+this is not device usability, ingress, deployment or Live Readiness evidence.
 
 ## Why this exists
 
@@ -19,7 +21,7 @@ Safari. Design for **320 px** minimum so it survives smaller phones and large te
 Related backend record:
 `../gitlab-autofix/docs/live-readiness-g6-invitee-client-constraint.md`.
 
-## Current state — what is already fine
+## Baseline before P0 — what was already fine
 
 - `index.html` ships `width=device-width, initial-scale=1.0`; zoom is **not**
   disabled, which is correct and must stay that way.
@@ -31,7 +33,7 @@ Related backend record:
 - The guarded offline lane (`scripts/test-offline.mjs`) uses jsdom with listeners
   forbidden, so any plan must avoid a real browser for fast feedback.
 
-## Concrete defects for a 393 px phone
+## Baseline defects for a 393 px phone (before P0)
 
 These are specific, not generic "make it responsive" advice.
 
@@ -161,7 +163,7 @@ browser lane, which remains deferred.
 | Seam | Proves | Cannot prove |
 | --- | --- | --- |
 | `src/ui/viewport.test.ts` — `useMediaQuery` with stubbed `matchMedia` | Default, change, unsubscribe, absent-`matchMedia` fallback | Real layout |
-| `src/ui/JobsTable.mobile.test.tsx` (extend existing `Jobs.test.tsx` suite instead of duplicating) | Card representation content, acknowledge button gating, accessible names, no duplicated table | Visual overflow |
+| `src/screens/Jobs.test.tsx` (extend the existing suite, no duplicate mobile suite) | Card representation content, acknowledge button gating, accessible names, no duplicated table | Visual overflow |
 | `src/App.mobile.test.tsx` | Bottom nav present at narrow width, sidebar at wide, active state, no duplicated nav for screen readers | Safe-area rendering |
 | `src/controls/AutomationHold.test.tsx`, `Controls.test.tsx` | Hold/control affordances stay enabled/disabled identically on mobile | Thumb reach |
 | `src/ui/ConfirmDialog.test.tsx` (new) | Actions remain reachable, Escape/back behavior, busy state blocks dismissal | Bottom-sheet geometry |
@@ -214,6 +216,10 @@ At 393 × 852 and 320 × 568, portrait and landscape:
 - **Data cost and battery.** The dashboard polls every 2 s. On cellular that is
   non-trivial for a phone left open. Worth measuring during G6.3; if it matters, a
   mobile-specific poll interval is a **product decision**, not a silent change.
+  The owner now reports that 2-second polling does not work on the phone. Keep the
+  current refresh behavior unchanged in P0; decide webhook-driven updates versus
+  explicit manual refresh during G6.3, with separately approved process/network
+  checks. Neither alternative is implemented or claimed to work yet.
 - **Whether the dashboard is the right long-term tool for her** if phone-only access
   is permanent. Option A was chosen to unblock qualification, not necessarily as
   the final operating model; the Pritunl coexistence question (option C) remains
@@ -229,3 +235,65 @@ At 393 × 852 and 320 × 568, portrait and landscape:
 - Reworking the information architecture, adding routes or changing terminology.
 - Accessibility certification (VPAT/WCAG audit). The plan preserves existing
   semantics and improves targets; it does not claim conformance.
+
+## Execution log — 2026-11-07
+
+The owner explicitly requested P0 implementation through this plan's test seams.
+No browser, native listener, service startup or dependency addition was authorized
+or performed. The iPhone 14 Pro remains the actual G6.3 sign-off device.
+
+Implemented:
+
+- Mobile form text is 16 px; form tracks/labels can shrink without clipping fields.
+- Shell/login use `100dvh` behind `@supports`, retaining the shipped `100vh`
+  fallback. A compiled-asset test caught the minifier discarding an adjacent
+  fallback declaration, so the override is explicitly feature-gated.
+- One five-destination bottom navigation below 768 px, or one desktop sidebar;
+  active/detail routes, filter state across resize and logout are preserved.
+  Build identity remains visible on the phone after removing the sidebar.
+- One job-card list or one semantic table, never hidden duplicates. Cards retain
+  lifecycle, outcome, attention, historical/unknown metadata, phase and timestamps.
+  Acknowledgment shares the desktop action and refusal guards.
+- Coarse-pointer buttons, links, disclosures and form controls have 44 px minimum
+  dimensions. Zoom is not disabled; focus styles are retained.
+- `viewport-fit=cover`, shell/login/tab-bar/skip-link insets, and reserved page
+  space for the bottom bar and home indicator.
+
+Fresh checks: **98 passed across 13 selected guarded test files**, TypeScript,
+ESLint and diff checks passed. Selection covers the viewport, App/mobile, existing
+Jobs/Overview, hold/controls, confirmation dialog, API control/auth/origin,
+compiled assets and semantic accessibility seams. Card semantics were corrected
+after the accessibility check caught a skipped heading level; no rule was waived.
+
+Protected raw red/green and final evidence:
+`/tmp/opencode/live-readiness-g6-mobile-p0-vw1zcgns/`.
+`evidence/p0-selected-final.log` is the final 98-test result; typecheck/lint results
+and `evidence/safeguards.json` are retained alongside it.
+
+The paired OpenAPI fingerprint remains
+`88feb7703fcd9569f4d2c08944bee6ae3a5ea926f31a7f0085b1a0dc3ea89fbf`.
+No API/generated schema, CSP, cookie, origin handling or polling code changed.
+Mobile source/assets necessarily get new build identities in rc.2; the unchanged
+fingerprint requirement refers to the contract, not reuse of rc.1 build identity.
+Both rc.1 tags and all 150 files in its protected artifact/evidence directory
+were compared to the pre-work baseline and remain unchanged.
+
+The owner subsequently authorized the read-only G6.2 capture and the local rc.2
+commit/tag/offline paired-build operation **only after all three ingress evidence
+gaps close**. The owner-Mac HTTP-status check and all three scoped invitee TCP
+policy assertions are now closed by owner reports. The owner accepts the reported/
+expected phone 502 plus evaluated admin-console port restrictions as sufficient
+G6.2 origin-binding evidence, without extra Inspector/TCP capture. rc.2 preparation
+is authorized and underway; independent native/browser qualification remains G6.3.
+The protected ephemeral `g6-2-owner-checks.sh` helper supports owner-run capture,
+not automatic gate acceptance, policy edits, app installation or service startup.
+It is optional: the Mac check was performed directly in Terminal, without OpenCode
+on the Mac. The protected report is
+`evidence/g6-2-owner-mac-http-502-report.json` in the evidence directory above.
+The scoped policy result is retained in
+`evidence/g6-2-invitee-policy-tests-pass-report.json`; it is not an on-device probe.
+
+Still unproved: actual geometry/overflow, iOS focus zoom, safe-area behavior, touch
+sizes, portrait/landscape/large-text usability, real account revocation/recovery
+and refresh behavior. P1/P2 are not implemented. G6.3 permissions and on-device
+evidence are still required; offline tests do not close those cases.

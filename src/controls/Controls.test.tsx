@@ -6,6 +6,7 @@ import App from '../App'
 import { MonitoringClient } from '../api/client'
 import type { Schema } from '../api/types'
 import { createFixtureBackend } from '../fixtures/backend'
+import { stubViewport } from '../test/viewport'
 
 describe('deliberate operator controls', () => {
   it.each(['applied', 'refused'] as const)('ignores a late A %s response after B starts reviewing a different intent', async (outcome) => {
@@ -110,7 +111,8 @@ describe('deliberate operator controls', () => {
     expect(queued.items[0].lifecycle).toBe('queued')
   })
 
-  it('confirms cancellation and follows a still-running job instead of claiming it has stopped', async () => {
+  it.each(['wide', 'phone'])('confirms cancellation on %s and follows a still-running job instead of claiming it has stopped', async (layout) => {
+    stubViewport(layout === 'wide')
     const backend = createFixtureBackend({ authenticated: true })
     const user = userEvent.setup()
     const calls: { url: string; method?: string; body?: BodyInit | null }[] = []
@@ -129,7 +131,8 @@ describe('deliberate operator controls', () => {
     expect(calls).toEqual([{ url: '/api/v1/jobs/10/cancel', method: 'POST', body: '{}' }])
   })
 
-  it('confirms a budget reset, posts an empty object and never starts work', async () => {
+  it.each(['wide', 'phone'])('confirms a budget reset on %s, posts an empty object and never starts work', async (layout) => {
+    stubViewport(layout === 'wide')
     const backend = createFixtureBackend({ authenticated: true })
     const client = new MonitoringClient(backend.fetch)
     const user = userEvent.setup()
@@ -143,7 +146,8 @@ describe('deliberate operator controls', () => {
     expect((await client.jobs()).items).toHaveLength(5)
   })
 
-  it('marks attention seen in one step without resolving its human-required outcome', async () => {
+  it.each(['wide', 'phone'])('marks attention seen on %s in one step without resolving its human-required outcome', async (layout) => {
+    stubViewport(layout === 'wide')
     const backend = createFixtureBackend({ authenticated: true })
     const client = new MonitoringClient(backend.fetch)
     const user = userEvent.setup()

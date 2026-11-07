@@ -4,6 +4,7 @@ import { Badge, Empty, Timestamp } from './common'
 import { useAuth } from '../auth/useAuth'
 import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
+import { useMediaQuery } from './viewport'
 
 export default function JobsTable({ jobs, caption, acknowledge = false, stale = false }: {
   jobs: Schema<'JobSummary'>[]; caption: string; acknowledge?: boolean; stale?: boolean
@@ -11,7 +12,30 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
   const auth = useAuth()
   const { controller } = useControls()
   const automation = useAutomation()
+  const wide = useMediaQuery('(min-width: 768px)')
+  const seenAction = (job: Schema<'JobSummary'>) => acknowledge && job.lifecycle === 'finished' && job.attention.requires_human_review === true
+    ? <button type="button" aria-label={`Mark seen: job #${job.id}`}
+      disabled={!automation.changesAllowed || stale || auth.stale || auth.pending || controller.blocked || job.attention.acknowledged}
+      onClick={() => controller.begin({ kind: 'acknowledge', jobId: job.id }, 'Mark attention seen', 'Seen, not resolved. The outcome, blocker, budget and evidence remain unchanged.', 'Mark seen', true)}>Mark seen</button>
+    : null
   if (!jobs.length) return <Empty>No {caption.toLowerCase()}.</Empty>
+  if (!wide) return <ul className="job-cards" role="list" aria-label={caption}>
+    {jobs.map((job) => <li key={job.id} className="job-card" aria-label={`Job #${job.id}`}>
+      <div className="job-card-heading"><Link className="font-semibold" to={`/jobs/${job.id}`}>Job #{job.id}</Link><Badge value={job.lifecycle} /></div>
+      <p className="job-card-title">{job.context?.title ?? 'Historical title not recorded'}</p>
+      <dl className="job-card-status">
+        <div><dt>Execution outcome</dt><dd>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'needs_human' || job.outcome === 'canceled' ? 'warn' : undefined} /> : <span className="muted">Not terminal</span>}</dd></div>
+        <div><dt>Attention</dt><dd>{job.attention.requires_human_review === true
+          ? <span className="text-warning">{job.attention.acknowledged ? 'Seen · review still required' : 'Unseen · review required'}</span>
+          : <span className="muted">{job.attention.requires_human_review === false ? 'Not required' : 'Unknown'}</span>}</dd></div>
+      </dl>
+      <p className="small muted">{job.context?.project_path ?? (job.project_id ? `Project #${job.project_id}` : 'Project not recorded')}
+        {job.resource && ` · ${job.resource.resource_type === 'issue' ? '#' : '!'}${job.resource.resource_iid}`}</p>
+      <div className="small muted">Observed phase: <Badge value={job.progress.phase} />{job.cancel_requested && <p>Cancellation requested</p>}</div>
+      <p className="small muted">Queued / created (UTC): <Timestamp value={job.created_at} /><br />Last output: <Timestamp value={job.progress.last_output_at} /></p>
+      {seenAction(job)}
+    </li>)}
+  </ul>
   return <div className="table-scroll" role="region" aria-label={`${caption} scrollable table`} tabIndex={0}>
     <table className="data-table">
       <caption>{caption}</caption>
@@ -29,9 +53,7 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
           ? <span className="text-warning">{job.attention.acknowledged ? 'Seen · review still required' : 'Unseen · review required'}</span>
           : <span className="muted">{job.attention.requires_human_review === false ? 'Not required' : 'Unknown'}</span>}</td>
         <td className="small"><Timestamp value={job.created_at} /></td>
-        {acknowledge && <td>{job.lifecycle === 'finished' && job.attention.requires_human_review === true && <button type="button" aria-label={`Mark seen: job #${job.id}`}
-          disabled={!automation.changesAllowed || stale || auth.stale || auth.pending || controller.blocked || job.attention.acknowledged}
-          onClick={() => controller.begin({ kind: 'acknowledge', jobId: job.id }, 'Mark attention seen', 'Seen, not resolved. The outcome, blocker, budget and evidence remain unchanged.', 'Mark seen', true)}>Mark seen</button>}</td>}
+        {acknowledge && <td>{seenAction(job)}</td>}
       </tr>)}</tbody>
     </table>
   </div>

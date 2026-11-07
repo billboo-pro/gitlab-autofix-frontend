@@ -20,26 +20,32 @@ import FixtureToolbar from './fixtures/FixtureToolbar'
 import type { FixtureBackend } from './fixtures/backend'
 import RouteFocus from './ui/RouteFocus'
 import type { DashboardBuildInfo } from './public-config'
+import { useMediaQuery } from './ui/viewport'
 
 const destinations = [['/', 'Overview'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
 
 function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend'; fixture?: FixtureBackend; buildInfo: DashboardBuildInfo }) {
   const auth = useAuth()
+  const wide = useMediaQuery('(min-width: 768px)')
   if (!auth.session && auth.loading && !auth.revoked) return <main id="main-content" className="login-page"><p role="status">Connecting to the monitoring session…</p></main>
   if (!auth.session?.authenticated) return <LoginScreen demo={mode === 'fixtures'} demoCredentials={mode === 'fixtures' ? fixture?.credentials : undefined} />
   // Reset every operational view, cursor, log reader and evidence URL on an ID
   // change. Keep the controller outside this subtree for same-person recovery.
+  const navigation = <nav aria-label="Primary" className={wide ? undefined : 'mobile-tabs'}>
+    {destinations.map(([path, title]) => <NavLink end={path === '/'} key={path} to={path}>{title}</NavLink>)}
+  </nav>
   return <div key={auth.session.operator!.id} className="app-shell">
-    <aside className="sidebar">
+    {wide && <aside className="sidebar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span> Autofix</div>
       <p className="sidebar-caption">MONITORING</p>
-      <nav aria-label="Primary">{destinations.map(([path, title]) => <NavLink end={path === '/'} key={path} to={path}>{title}</NavLink>)}</nav>
+      {navigation}
       <div className="sidebar-foot"><span className="status-dot" aria-hidden="true" /> {mode === 'fixtures' ? 'Isolated demo' : 'Authenticated dashboard'}<br /><span className="muted">Same-origin API</span>
         <div className="small muted mt-2" title={buildInfo.build_id}>Build {buildInfo.build_id.slice(0, 23)} · {buildInfo.adapter}</div>
       </div>
-    </aside>
+    </aside>}
     <div className="workspace">
-      <header className="topbar"><span>GitLab Autofix <span className="muted">/ operator workspace</span></span>
+      <header className="topbar"><span>GitLab Autofix <span className="muted">/ operator workspace</span>
+        {!wide && <span className="block small muted" title={buildInfo.build_id}>Build {buildInfo.build_id.slice(0, 23)} · {buildInfo.adapter}</span>}</span>
         <div className="toolbar"><span className="small">{auth.session.operator?.username}</span>
           <button type="button" disabled={auth.pending} onClick={() => { void auth.logout() }}>Log out</button></div>
       </header>
@@ -60,6 +66,7 @@ function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend
         </Routes></ProjectsProvider></AutomationProvider>
       </main>
     </div>
+    {!wide && navigation}
   </div>
 }
 

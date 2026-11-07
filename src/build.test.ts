@@ -6,6 +6,39 @@ import { describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 
 describe('offline production packaging', () => {
+  it('ships the mobile viewport, form sizing, safe areas and touch-target safeguards', async () => {
+    const directory = await mkdtemp('/tmp/opencode/autofix-mobile-bundle-')
+    try {
+      vi.stubEnv('NODE_ENV', 'production')
+      await build({ configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)), mode: 'production',
+        logLevel: 'silent', build: { outDir: directory, emptyOutDir: true } })
+      const html = await readFile(`${directory}/index.html`, 'utf8')
+      expect(html).toContain('width=device-width, initial-scale=1.0, viewport-fit=cover')
+      expect(html).not.toMatch(/user-scalable\s*=\s*no|maximum-scale/)
+      const files = await readdir(`${directory}/assets`)
+      const styles = (await Promise.all(files.filter((file) => file.endsWith('.css')).map((file) => readFile(`${directory}/assets/${file}`, 'utf8')))).join('').replace(/\s+/g, '')
+      for (const selector of ['app-shell', 'login-page']) {
+        // @apply can split a selector around its responsive utility rules.
+        const rule = [...styles.matchAll(new RegExp(`\\.${selector}\\{([^}]*)\\}`, 'g'))].map((match) => match[1]).join(';')
+        expect(rule).toContain('min-height:100vh')
+        for (const edge of ['top', 'right', 'bottom', 'left']) expect(rule).toContain(`env(safe-area-inset-${edge}`)
+      }
+      const dynamicViewport = styles.match(/@supports\(min-height:100dvh\)\{([^}]*)\}/)?.[1] ?? ''
+      for (const selector of ['.app-shell', '.login-page']) expect(dynamicViewport).toContain(selector)
+      expect(dynamicViewport).toContain('min-height:100dvh')
+      expect(styles).toMatch(/@media\((?:max-width:640px|width<=640px)\)\{input,select,textarea\{font-size:16px/)
+      const tabs = styles.match(/\.mobile-tabs\{([^}]*)\}/)?.[1] ?? ''
+      expect(tabs).toContain('position:fixed')
+      expect(tabs).toContain('bottom:0')
+      expect(tabs).toContain('grid-template-columns:repeat(5,minmax(0,1fr))')
+      for (const edge of ['right', 'bottom', 'left']) expect(tabs).toContain(`env(safe-area-inset-${edge}`)
+      const coarse = styles.match(/@media\(pointer:coarse\)\{(.*?)\}\}/)?.[1] ?? ''
+      for (const selector of ['button', 'input', 'select', 'textarea', 'summary', 'a[href]', '[role=button]']) expect(coarse).toContain(selector)
+      expect(coarse).toContain('min-height:44px')
+      expect(coarse).toContain('min-width:44px')
+    } finally { await rm(directory, { recursive: true, force: true }) } // only this test's owned output
+  }, 30000)
+
   it.each(['production', 'private'])('identifies a %s backend build with exact public origins and verifiable assets', async (mode) => {
     const directory = await mkdtemp('/tmp/opencode/autofix-build-identity-')
     try {

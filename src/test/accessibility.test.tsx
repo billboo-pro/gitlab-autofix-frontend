@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { MonitoringClient } from '../api/client'
 import { createFixtureBackend } from '../fixtures/backend'
+import { stubViewport } from './viewport'
 
 // These two rules require real CSS/canvas layout. Full browser checks cover them.
 const rules = { 'color-contrast': { enabled: false }, 'link-in-text-block': { enabled: false } }
@@ -32,5 +33,15 @@ describe('accessible rendered dashboard seams', () => {
     await screen.findByRole('heading', { name: 'Sign in to Autofix' })
     const result = await axe.run(document.body, { rules })
     expect(result.violations.map((violation) => violation.id)).toEqual([])
+  }, 10000)
+
+  it.each([['/', 'Overview'], ['/jobs', 'Jobs']] as const)('has no automated semantic violations in phone navigation and cards on %s', async (route, heading) => {
+    stubViewport(false)
+    const backend = createFixtureBackend({ authenticated: true })
+    render(<MemoryRouter initialEntries={[route]}><App client={new MonitoringClient(backend.fetch)} mode="fixtures" /></MemoryRouter>)
+    await screen.findByRole('heading', { level: 1, name: heading })
+    await screen.findByRole('list', { name: route === '/' ? 'Unseen attention jobs' : 'Job history' })
+    const result = await axe.run(document.body, { rules })
+    expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`)).toEqual([])
   }, 10000)
 })
