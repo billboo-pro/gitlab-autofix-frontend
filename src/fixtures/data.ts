@@ -83,17 +83,23 @@ export function createJobFixtures(): Map<number, Schema<'JobDetail'>> {
   return new Map([queued, running, blocked, structuredClone(canceled), legacy].map((detail) => [detail.job.id, detail]))
 }
 
-export function healthFixture(jobs: Schema<'JobSummary'>[], status: Schema<'Health'>['status'], automationState: Schema<'AutomationSnapshot'>['state'] = 'enabled', runtimeId = 'abb1ac0f-3dcb-457e-a9a2-8b1a977096e8'): Schema<'Health'> {
+export function healthFixture(jobs: Schema<'JobSummary'>[], status: Schema<'Health'>['status'], automationState: Schema<'AutomationSnapshot'>['state'] = 'enabled', runtimeId = 'abb1ac0f-3dcb-457e-a9a2-8b1a977096e8', pipelineEnabled = true, pipelineEpoch = 0): Schema<'Health'> {
   const queued = jobs.filter((job) => job.lifecycle === 'queued')
   const running = jobs.filter((job) => job.lifecycle === 'running')
   const now = new Date().toISOString()
+  const pending = running.filter((job) => job.cancel_requested).length
+  const enabled = pipelineEnabled && automationState === 'enabled'
   return { status, receiver_alive: true, worker_threads_alive: status === 'degraded' ? 1 : 2, worker_threads_expected: 2,
+    pipeline_automation: { supported: true, runtime_id: runtimeId, epoch: pipelineEpoch,
+      enabled, state: pending && !pipelineEnabled ? 'stopping' : enabled ? 'on' : 'off', pending_cancellations: pending,
+      can_turn_on: automationState === 'enabled' && !enabled && pending === 0,
+      can_turn_off: enabled || pending > 0, observed_at: now },
     automation: { state: automationState, runtime_id: runtimeId, release_id: null, config_digest: null, policy_digest: null,
       active_work: automationState === 'held' || automationState === 'unknown' ? 0 : running.length,
       publication_in_flight: 0, historical_backlog: automationState === 'held' ? queued.length + running.length : 0,
       reconciliation_required: automationState === 'held' && running.length > 0, reason_code: 'fixture_observation', observed_at: now },
     housekeeping_heartbeat_at: now, queued_jobs: queued.length, running_jobs: running.length,
-    oldest_queued_at: queued.at(-1)?.created_at ?? null, available_slots: automationState === 'enabled' ? Math.max(0, 2 - running.length) : 0,
+    oldest_queued_at: queued.at(-1)?.created_at ?? null, available_slots: enabled ? Math.max(0, 2 - running.length) : 0,
     available_memory_mb: 8192, capacity_observed_at: now,
     limitations: ['Liveness is not evidence of agent progress, GitLab connectivity or repair correctness.'], observed_at: now }
 }

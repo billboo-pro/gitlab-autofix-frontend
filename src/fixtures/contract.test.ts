@@ -25,6 +25,7 @@ describe('authoritative HTTP fixture schemas', () => {
     assertSchema('Health', await client.health())
     assertSchema('JobPage', await client.jobs())
     assertSchema('ProjectList', await client.projects())
+    assertSchema('OwnedMergeRequestPage', await client.ownedMergeRequests(123))
     for (const id of [4, 7, 9, 10, 11]) {
       assertSchema('JobDetail', await client.job(id))
       assertSchema('LogChunk', await client.logs(id))

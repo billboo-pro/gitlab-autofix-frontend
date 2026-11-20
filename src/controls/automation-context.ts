@@ -7,9 +7,13 @@ export interface AutomationObservation {
   snapshot: Schema<'AutomationSnapshot'> | null
   changesAllowed: boolean
   holdAllowed: boolean
+  pipeline: Schema<'PipelineAutomationSnapshot'> | null
+  pipelineOnAllowed: boolean
+  pipelineOffAllowed: boolean
 }
 
 export const AutomationContext = createContext<AutomationObservation>({
   health: { data: null, error: null, loading: true, refreshing: false, stale: true, receivedAt: null, refresh: () => Promise.resolve() },
   snapshot: null, changesAllowed: false, holdAllowed: false,
+  pipeline: null, pipelineOnAllowed: false, pipelineOffAllowed: false,
 })

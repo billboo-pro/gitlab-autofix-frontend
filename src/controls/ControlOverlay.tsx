@@ -50,7 +50,9 @@ export default function ControlOverlay() {
         <button type="button" onClick={controller.dismissNotice}>Dismiss account-change notice</button></div>
     </section>}
     <ConfirmDialog open={phase === 'review'} title={state.title} confirmLabel={state.confirmLabel}
-      onDismiss={controller.dismissReview} onConfirm={controller.confirm} busy={auth.pending || auth.stale || (state.intent?.spec.kind === 'hold' ? !automation.holdAllowed : !automation.changesAllowed)}>
+      onDismiss={controller.dismissReview} onConfirm={controller.confirm} busy={auth.pending || auth.stale || (
+        state.intent?.spec.kind === 'pipeline_switch' ? state.intent.spec.enabled ? !automation.pipelineOnAllowed : !automation.pipelineOffAllowed
+          : state.intent?.spec.kind === 'hold' ? !automation.holdAllowed : !automation.changesAllowed)}>
       {state.intent && <p className="font-semibold">{intentTarget(state.intent.spec)}</p>}
       <p>{state.description}</p><p className="small muted">This is a new deliberate intent. Its identity and exact input will be preserved for matching retries; no control is automatically retried.</p>
     </ConfirmDialog>

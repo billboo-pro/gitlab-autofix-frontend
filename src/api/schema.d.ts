@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/automation/pipeline-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arm or stop failed-pipeline automation without global activation
+         * @description On requires an owner-activated qualified Runtime and accepts future work only. Off cancels current queued/running MR-autofix work while read-only monitoring continues. No old jobs or agents resume. In-flight publication can finish or require reconciliation. Epoch and Runtime identity fence stale requests; matching retries return historical effects. The webhook address stays available and acknowledges ignored deliveries while Off.
+         */
+        post: operations["set_pipeline_switch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -136,6 +156,28 @@ export interface paths {
          * @description Only configured identifiers, paths and derived web links. No raw settings, tokens, clone credentials, profiles or fixture configuration. This is not a GitLab project catalogue.
          */
         get: operations["list_projects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/merge-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Owned open MR snapshots with current Autofix associations
+         * @description Shared bounded metadata cache for the configured Automation Owner. Only enabled execution adapters may refresh GitLab metadata; held requests return stale cached or unavailable data without outbound reads. Browser polling does not multiply upstream requests. MR membership, CI state and can_run are observations, not execution authority; controls recheck scope and targets. No GitLab credentials or raw response objects are exposed.
+         */
+        get: operations["list_owned_merge_requests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -451,7 +493,7 @@ export interface components {
          */
         ExecutionOutcome: "published" | "reported" | "needs_human" | "not_a_code_issue" | "skipped" | "canceled" | "dry_run" | "unknown";
         /** @enum {string} */
-        ActionKind: "start" | "cancel" | "reset_budget" | "acknowledge" | "hold" | "unknown";
+        ActionKind: "start" | "cancel" | "reset_budget" | "acknowledge" | "hold" | "pipeline_switch" | "unknown";
         /** @enum {string} */
         ActionState: "pending" | "applied" | "no_op" | "rejected" | "interrupted" | "unknown";
         /** @description Stable machine reason; clients must tolerate unrecognized codes. Operational access uses authentication_required (401) for revoked/disabled/wrong-audience sessions. Principal-owned control conflicts use idempotency_actor_conflict or idempotency_owner_unavailable (409); untrusted private ingress uses ingress_not_allowed (403). These are not an exhaustive enum. */
@@ -464,6 +506,11 @@ export interface components {
         };
         HoldInput: {
             runtime_id: components["schemas"]["OpaqueId"];
+        };
+        PipelineSwitchInput: {
+            runtime_id: components["schemas"]["OpaqueId"];
+            epoch: number;
+            enabled: boolean;
         };
         /** @description Requested Resource only. Does not specify the resolved Execution Target or override backend authorization. */
         StartInput: {
@@ -501,6 +548,38 @@ export interface components {
         };
         ProjectList: {
             items: components["schemas"]["Project"][];
+            observed_at: components["schemas"]["UtcTimestamp"];
+        };
+        OwnedMergeRequest: {
+            project_id: components["schemas"]["IntegerId"];
+            mr_iid: components["schemas"]["IntegerId"];
+            title: string;
+            source_branch: string | null;
+            target_branch: string | null;
+            source_sha: components["schemas"]["NullableRevision"];
+            pipeline_sha: components["schemas"]["NullableRevision"];
+            pipeline_id: components["schemas"]["NullableId"];
+            pipeline_status: string | null;
+            pipeline_current: boolean | null;
+            updated_at: components["schemas"]["NullableTimestamp"];
+            /** Format: uri */
+            web_url: string;
+            job: components["schemas"]["JobSummary"] | null;
+            can_run: boolean;
+            run_block_reason: components["schemas"]["NullableText"];
+        };
+        OwnedMergeRequestPage: {
+            items: components["schemas"]["OwnedMergeRequest"][];
+            page: number;
+            /** @constant */
+            page_size: 10;
+            next_page: number | null;
+            owner_id: components["schemas"]["NullableId"];
+            /** @enum {string} */
+            availability: "available" | "cached" | "unavailable";
+            stale: boolean;
+            reason: components["schemas"]["NullableText"];
+            gitlab_observed_at: components["schemas"]["NullableTimestamp"];
             observed_at: components["schemas"]["UtcTimestamp"];
         };
         /** @description Historical observation captured during normal processing; untrusted display text. Never present newly fetched/current titles as historical observations. */
@@ -763,6 +842,7 @@ export interface components {
         };
         Health: {
             automation: components["schemas"]["AutomationSnapshot"];
+            pipeline_automation: components["schemas"]["PipelineAutomationSnapshot"];
             /** @enum {string} */
             status: "healthy" | "degraded" | "stopping" | "unknown";
             receiver_alive: boolean | null;
@@ -777,6 +857,18 @@ export interface components {
             available_memory_mb: number | null;
             capacity_observed_at: components["schemas"]["NullableTimestamp"];
             limitations: string[];
+            observed_at: components["schemas"]["UtcTimestamp"];
+        };
+        PipelineAutomationSnapshot: {
+            supported: boolean;
+            runtime_id: components["schemas"]["OpaqueId"] | null;
+            epoch: number;
+            enabled: boolean;
+            /** @enum {unknown} */
+            state: "on" | "off" | "stopping" | "unknown";
+            pending_cancellations: number;
+            can_turn_on: boolean;
+            can_turn_off: boolean;
             observed_at: components["schemas"]["UtcTimestamp"];
         };
         AutomationSnapshot: {
@@ -884,7 +976,7 @@ export interface components {
         /** @description Historical control effect/refusal, not current job state. Cancellation requested is not cancellation completed. A replayed reset reports its original before/after values, not another reset. */
         ActionResult: {
             /** @enum {string} */
-            effect: "pending" | "queued" | "hold_requested" | "cancellation_requested" | "budget_reset" | "acknowledged" | "already_acknowledged" | "already_zero" | "rejected" | "interrupted" | "unknown";
+            effect: "pending" | "queued" | "hold_requested" | "pipeline_armed" | "pipeline_disabled" | "cancellation_requested" | "budget_reset" | "acknowledged" | "already_acknowledged" | "already_zero" | "rejected" | "interrupted" | "unknown";
             job_id: components["schemas"]["NullableId"];
             attempts_before: number | null;
             attempts_after: number | null;
@@ -1202,6 +1294,30 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    set_pipeline_switch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description New opaque key per operator intent; reuse only for the same verified principal and matching operation/subject/input. Keys are globally reserved and principal-owned. Another principal receives 409 idempotency_actor_conflict; unattributable legacy ownership receives 409 idempotency_owner_unavailable. Both refuse without another effect. Committed bindings remain durable across retention/relogin and replays never reselect pipelines. Never use a password or session token as a key.
+                 * @example cc3d40b7-e386-446d-a6ee-32eb3f3b1869
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineSwitchInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ControlApplied"];
+            202: components["responses"]["ControlAccepted"];
+            default: components["responses"]["Error"];
+        };
+    };
     get_health: {
         parameters: {
             query?: never;
@@ -1241,6 +1357,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    list_owned_merge_requests: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned MR snapshot */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedMergeRequestPage"];
                 };
             };
             default: components["responses"]["Error"];

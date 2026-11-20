@@ -25,7 +25,7 @@ export function fixtureError(status: number, code: string, message: string, extr
 
 // Isolated HTTP-shaped fixture adapter. It has no network fallback and never reads
 // document.cookie, private files, environment credentials or the neighboring backend.
-export function createFixtureBackend(options: { authenticated?: boolean; pageSize?: number; browserOrigin?: string; automationState?: Schema<'AutomationSnapshot'>['state'] } = {}) {
+export function createFixtureBackend(options: { authenticated?: boolean; pageSize?: number; browserOrigin?: string; automationState?: Schema<'AutomationSnapshot'>['state']; pipelineEnabled?: boolean } = {}) {
   const browserOrigin = options.browserOrigin ?? LOCAL_BROWSER_ORIGINS[0]
   validateBrowserOrigins([...new Set([...LOCAL_BROWSER_ORIGINS, browserOrigin])])
   let operator = { id: fixtureAccounts[0].id, username: fixtureAccounts[0].username }
@@ -37,6 +37,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
   let healthStatus: Schema<'Health'>['status'] = 'healthy'
   let automationState: Schema<'AutomationSnapshot'>['state'] = options.automationState ?? 'enabled'
   let runtimeId = 'abb1ac0f-3dcb-457e-a9a2-8b1a977096e8'
+  let pipelineEnabled = options.pipelineEnabled ?? true
+  let pipelineEpoch = 0
   const details = createJobFixtures()
   const artifactStore = new Map([...details.keys()].map((id) => [id, artifactFixtures(id)]))
   const cursors = new Map<string, { signature: string; after: string }>()
@@ -86,7 +88,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     const cancel = path.match(/^\/jobs\/(\d+)\/cancel$/)
     const acknowledge = path.match(/^\/jobs\/(\d+)\/acknowledgment$/)
     const reset = path.match(/^\/projects\/(\d+)\/merge-requests\/(\d+)\/attempt-budget\/reset$/)
-    const kind: Schema<'ActionKind'> | null = path === '/automation/hold' && method === 'POST' ? 'hold' : path === '/jobs' && method === 'POST' ? 'start'
+    const kind: Schema<'ActionKind'> | null = path === '/automation/pipeline-switch' && method === 'POST' ? 'pipeline_switch'
+      : path === '/automation/hold' && method === 'POST' ? 'hold' : path === '/jobs' && method === 'POST' ? 'start'
       : cancel && method === 'POST' ? 'cancel' : acknowledge && method === 'PUT' ? 'acknowledge' : reset && method === 'POST' ? 'reset_budget' : null
     if (!kind) return null
     const key = headers.get('Idempotency-Key')
@@ -127,8 +130,31 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     if (original) return refuse(409, 'idempotency_conflict',
       original.principalId === operator.id ? 'This key is already bound to different operation, subject or input. No additional effect.'
         : 'This key is reserved for another principal. No additional effect was accepted.', [], false)
-    if (!input || (kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).sort().join(',') !== 'project_id,resource_iid,resource_type' : Object.keys(input).length > 0)) {
+    if (!input || (kind === 'pipeline_switch' ? Object.keys(input).sort().join(',') !== 'enabled,epoch,runtime_id' || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.epoch) || Number(input.epoch) < 0
+      : kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).sort().join(',') !== 'project_id,resource_iid,resource_type' : Object.keys(input).length > 0)) {
       return refuse(422, 'invalid_control_input', kind === 'start' ? 'Start accepts only project_id, resource_type and resource_iid.' : 'This control requires an empty JSON object.')
+    }
+    if (kind === 'pipeline_switch') {
+      const selectedEnabled = input.enabled === true
+      if (input.runtime_id !== runtimeId || input.epoch !== pipelineEpoch) return refuse(409, 'pipeline_state_changed', 'Refresh the Runtime and pipeline switch epoch.')
+      if (input.enabled && automationState !== 'enabled') return refuse(409, 'automation_held', 'Global activation remains owner-local.')
+      if (input.enabled && [...details.values()].some((detail) => detail.job.lifecycle === 'running' && detail.job.cancel_requested)) return refuse(409, 'pipeline_stopping', 'Owned MR work is still stopping.')
+      const changed = pipelineEnabled !== selectedEnabled
+      if (changed) { pipelineEnabled = selectedEnabled; pipelineEpoch++ }
+      if (!pipelineEnabled) {
+        for (const detail of details.values()) {
+          if (detail.job.trigger.kind !== 'pipeline' || !['queued', 'running'].includes(detail.job.lifecycle)) continue
+          detail.job.cancel_requested = true
+          detail.job.can_cancel = false
+          if (detail.job.lifecycle === 'queued') {
+            detail.job.lifecycle = 'finished'; detail.job.outcome = 'canceled'; detail.job.finished_at = now()
+          }
+        }
+      }
+      return finish(changed ? 'applied' : 'no_op', { ...base,
+        effect: pipelineEnabled ? 'pipeline_armed' : 'pipeline_disabled',
+        message: pipelineEnabled ? 'Future pipeline work armed; no prior work resumed.' : 'Pipeline Off; cancellation requested and monitoring remains read-only.',
+        applied_at: now() }, pipelineEnabled ? 200 : 202)
     }
     if (resource && ![123, 456].includes(resource.project_id)) return refuse(422, 'project_not_configured', 'Choose a configured project.')
     if (kind === 'hold') {
@@ -137,12 +163,13 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       return finish('applied', { ...base, effect: 'hold_requested', message: 'Hold requested; admitted work may still drain. No cancellation, refund or publication undo.', applied_at: now() }, 200)
     }
     if (automationState !== 'enabled') return refuse(409, 'automation_held', 'Automation Hold refuses this control; owner-local scoped maintenance is separate.')
+    if (kind === 'start' && !pipelineEnabled) return refuse(409, 'pipeline_automation_off', 'Pipeline automation is Off; no manual work was started.')
     if (kind === 'start' && resource) {
       const busy = [...details.values()].filter((detail) => ['queued', 'running'].includes(detail.job.lifecycle)
         && ((detail.job.resource?.project_id === resource!.project_id && detail.job.resource.resource_type === resource!.resource_type && detail.job.resource.resource_iid === resource!.resource_iid)
           || (resource!.resource_type === 'merge_request' && detail.execution_target?.project_id === resource!.project_id && detail.execution_target.merge_request_iid === resource!.resource_iid))).map((detail) => detail.job.id)
       if (busy.length) return refuse(409, 'target_busy', 'Known work for this resource is already queued or running.', busy)
-      const known = resource.resource_type === 'issue' ? (resource.project_id === 123 ? [45, 91] : [1]) : (resource.project_id === 123 ? [67, 68, 69, 70, 71] : [1])
+      const known = resource.resource_type === 'issue' ? (resource.project_id === 123 ? [45, 91] : [1]) : (resource.project_id === 123 ? [67, 68, 69, 70, 71, 72] : [1])
       if (!known.includes(resource.resource_iid)) return refuse(422, 'resource_not_eligible', 'This fixture resource is not an observed eligible resource; no force override is available.')
       if (resource.resource_type === 'merge_request' && resource.resource_iid === 70) return refuse(409, 'pipeline_not_terminal', 'The backend-selected latest fixture pipeline is not terminal.')
       if (resource.resource_type === 'merge_request' && resource.resource_iid === 71) return refuse(422, 'pipeline_not_found', 'No observed MR pipeline is available.')
@@ -152,7 +179,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         started_at: null, finished_at: null, execution_mode: 'unknown', lifecycle: 'queued', outcome: null,
         attention: { requires_human_review: null, acknowledged: false, acknowledged_at: null }, cancel_requested: false, can_cancel: true,
         trigger: { origin: 'manual', kind: resource.resource_type === 'issue' ? 'issue' : 'pipeline', action_id: id, receipt_id: null,
-          pipeline_id: resource.resource_type === 'merge_request' ? 88 : null, pipeline_status: resource.resource_type === 'merge_request' ? 'success' : null,
+          pipeline_id: resource.resource_type === 'merge_request' ? 88 : null, pipeline_status: resource.resource_type === 'merge_request' ? resource.resource_iid === 72 ? 'failed' : 'success' : null,
           pipeline_sha: resource.resource_type === 'merge_request' ? '1111111111111111111111111111111111111111' : null, branch: null } }
       queued.execution_target = null
       details.set(jobId, queued)
@@ -242,7 +269,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       const active = jobs.filter((job) => job.lifecycle === 'queued' || job.lifecycle === 'running')
       const attention = jobs.filter((job) => job.attention.requires_human_review === true)
       const overview: Schema<'Overview'> = {
-        health: healthFixture(jobs, healthStatus, automationState, runtimeId), dry_run: false,
+        health: healthFixture(jobs, healthStatus, automationState, runtimeId, pipelineEnabled, pipelineEpoch), dry_run: false,
         unacknowledged_attention_count: attention.filter((job) => !job.attention.acknowledged).length,
         total_attention_count: attention.length, active_jobs: active, active_jobs_truncated: false,
         recent_jobs: jobs.slice(0, 10), observed_at: now(),
@@ -250,7 +277,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       return Response.json(overview, { headers: { 'Cache-Control': 'no-store' } })
     }
     if (path === '/health' && method === 'GET') {
-      return Response.json(healthFixture([...details.values()].map((detail) => detail.job), healthStatus, automationState, runtimeId), { headers: { 'Cache-Control': 'no-store' } })
+      return Response.json(healthFixture([...details.values()].map((detail) => detail.job), healthStatus, automationState, runtimeId, pipelineEnabled, pipelineEpoch), { headers: { 'Cache-Control': 'no-store' } })
     }
     if (path === '/projects' && method === 'GET') {
       const projects: Schema<'ProjectList'> = { items: [
@@ -258,6 +285,34 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         { id: 456, path: 'demo/other-project', web_url: 'https://gitlab.example.test/demo/other-project' },
       ], observed_at: now() }
       return Response.json(projects, { headers: { 'Cache-Control': 'no-store' } })
+    }
+    const ownedMRs = path.match(/^\/projects\/(\d+)\/merge-requests$/)
+    if (ownedMRs && method === 'GET') {
+      const projectId = Number(ownedMRs[1])
+      const currentPage = Number(url.searchParams.get('page') ?? 1)
+      if (![123, 456].includes(projectId) || !Number.isInteger(currentPage) || currentPage < 1 || currentPage > 100) {
+        return fixtureError(422, 'invalid_fields', 'Choose a configured project and bounded MR page.')
+      }
+      const items: Schema<'OwnedMergeRequest'>[] = (currentPage === 1 ? projectId === 123 ? [67, 68, 69, 70, 71, 72] : [1] : []).map((iid) => {
+        const job = [...details.values()].map((detail) => detail.job).filter((job) => job.project_id === projectId
+          && (job.resource?.resource_type === 'merge_request' && job.resource.resource_iid === iid
+            || details.get(job.id)?.execution_target?.merge_request_iid === iid)).sort((a, b) => b.id - a.id)[0] ?? null
+        const status = iid === 67 ? 'success' : iid === 70 ? 'running' : iid === 71 ? null : 'failed'
+        const currentBudget = budget(projectId, iid)
+        const reason = automationState !== 'enabled' ? 'Automation is held.' : !pipelineEnabled ? 'Pipeline automation is Off.' : status !== 'failed' ? 'No current failed pipeline.'
+          : currentBudget.blocking_job_ids.length ? 'Active work already exists.' : currentBudget.remaining_attempts === 0 ? 'Attempt budget exhausted.' : null
+        return { project_id: projectId, mr_iid: iid, title: iid === 72 ? 'Owned parser repair' : `Owned MR ${iid}`,
+          source_branch: `fix/fixture-${iid}`, target_branch: 'main', source_sha: 'c'.repeat(40),
+          pipeline_id: status ? 800 + iid : null, pipeline_sha: status ? 'c'.repeat(40) : null,
+          pipeline_status: status, pipeline_current: status ? true : null,
+          updated_at: '2026-11-20T00:00:00Z', web_url: `https://gitlab.example.test/demo/project/-/merge_requests/${iid}`,
+          job, can_run: reason === null, run_block_reason: reason }
+      })
+      const response: Schema<'OwnedMergeRequestPage'> = { items, page: currentPage, page_size: 10, next_page: null,
+        owner_id: 7, availability: automationState === 'enabled' ? 'available' : 'cached', stale: automationState !== 'enabled',
+        reason: automationState === 'enabled' ? null : 'Retained MR metadata is stale while held.',
+        gitlab_observed_at: '2026-11-20T00:00:00Z', observed_at: now() }
+      return Response.json(response, { headers: { 'Cache-Control': 'no-store' } })
     }
     if (path === '/jobs' && method === 'GET') {
       const q = url.searchParams
@@ -373,8 +428,13 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     setHealthStatus(value: Schema<'Health'>['status']) { healthStatus = value },
     setAutomationState(value: Schema<'AutomationSnapshot'>['state']) { automationState = value },
     setAttempts(projectId: number, mrId: number, count: number) { attempts.set(`${projectId}:${mrId}`, count) },
+    finishPipelineCancellation() {
+      for (const detail of details.values()) if (detail.job.lifecycle === 'running' && detail.job.cancel_requested) {
+        detail.job.lifecycle = 'finished'; detail.job.outcome = 'canceled'; detail.job.finished_at = now()
+      }
+    },
     revoke() { authenticated = false; csrf = crypto.randomUUID() },
-    restart() { automationState = 'held'; runtimeId = crypto.randomUUID() /* Sessions survive; execution permission does not. */ },
+    restart() { automationState = 'held'; pipelineEnabled = false; pipelineEpoch = 0; runtimeId = crypto.randomUUID() /* Sessions survive; execution permission does not. */ },
   }
 }
 

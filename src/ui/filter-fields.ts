@@ -27,7 +27,7 @@ export const receiptFields: FilterField[] = [
 
 export const actionFields: FilterField[] = [
   { name: 'project_id', label: 'Project', kind: 'project' },
-  { name: 'kind', label: 'Action kind', kind: 'enum', options: ['start', 'cancel', 'reset_budget', 'acknowledge', 'unknown'] },
+  { name: 'kind', label: 'Action kind', kind: 'enum', options: ['start', 'cancel', 'reset_budget', 'acknowledge', 'hold', 'pipeline_switch', 'unknown'] },
   { name: 'state', label: 'Action state', kind: 'enum', options: ['pending', 'applied', 'no_op', 'rejected', 'interrupted', 'unknown'] },
   { name: 'requested_from', label: 'Requested from (UTC, inclusive)', kind: 'date' },
   { name: 'requested_before', label: 'Requested before (UTC, exclusive)', kind: 'date' },

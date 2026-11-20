@@ -152,6 +152,18 @@ export class MonitoringClient {
     return this.request('/projects', { signal })
   }
 
+  async ownedMergeRequests(projectId: number, page = 1, signal?: AbortSignal): Promise<Schema<'OwnedMergeRequestPage'>> {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100) throw new ApiError(0, 'invalid_filter', 'Choose an MR page from 1 to 100.')
+    const result = await this.request<Schema<'OwnedMergeRequestPage'>>(`/projects/${idPath(projectId)}/merge-requests?page=${page}`, { signal })
+    if (!Array.isArray(result.items) || result.items.length > 10 || result.page !== page || result.page_size !== 10
+        || typeof result.stale !== 'boolean' || !['available', 'cached', 'unavailable'].includes(result.availability)
+        || result.items.some((item) => item.project_id !== projectId || !Number.isSafeInteger(item.mr_iid) || item.mr_iid < 1
+          || typeof item.title !== 'string' || typeof item.can_run !== 'boolean')) {
+      throw new ApiError(0, 'invalid_response', 'Owned MR response does not match the requested project/page.')
+    }
+    return result
+  }
+
   jobs(filters: JobFilters = {}, signal?: AbortSignal): Promise<Schema<'JobPage'>> {
     return this.request(this.query('/jobs', filters), { signal })
   }
@@ -214,6 +226,8 @@ export class MonitoringClient {
     const { spec, key } = newControlIntent(intent.spec, intent.principalId, intent.key)
     this.assertControlAuthority(intent.principalId)
     if (spec.kind === 'hold') return this.request('/automation/hold', { method: 'POST', body: { runtime_id: opaquePath(spec.runtimeId) }, key })
+    if (spec.kind === 'pipeline_switch') return this.request('/automation/pipeline-switch', { method: 'POST',
+      body: { runtime_id: opaquePath(spec.runtimeId), epoch: spec.epoch, enabled: spec.enabled }, key })
     if (spec.kind === 'start') return this.request('/jobs', { method: 'POST', body: spec.resource, key })
     if (spec.kind === 'reset_budget') return this.request(`/projects/${idPath(spec.projectId)}/merge-requests/${idPath(spec.mrId)}/attempt-budget/reset`, { method: 'POST', body: {}, key })
     return this.request(`/jobs/${idPath(spec.jobId)}/${spec.kind === 'cancel' ? 'cancel' : 'acknowledgment'}`, {

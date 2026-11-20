@@ -7,6 +7,7 @@ export type ControlSpec =
   | { readonly kind: 'cancel' | 'acknowledge'; readonly jobId: number }
   | { readonly kind: 'reset_budget'; readonly projectId: number; readonly mrId: number }
   | { readonly kind: 'hold'; readonly runtimeId: string }
+  | { readonly kind: 'pipeline_switch'; readonly runtimeId: string; readonly epoch: number; readonly enabled: boolean }
 
 export interface ControlIntent { readonly key: string; readonly spec: ControlSpec; readonly principalId: string }
 
@@ -21,6 +22,11 @@ export function newControlIntent(spec: ControlSpec, principalId: string, key: st
     frozen = Object.freeze({ kind: 'start', resource: Object.freeze({
       project_id: spec.resource.project_id, resource_type: spec.resource.resource_type, resource_iid: spec.resource.resource_iid,
     }) })
+  } else if (spec.kind === 'pipeline_switch') {
+    if (!isOpaqueId(spec.runtimeId) || !Number.isSafeInteger(spec.epoch) || spec.epoch < 0 || typeof spec.enabled !== 'boolean') {
+      throw new ApiError(0, 'invalid_intent', 'Select the observed Runtime and pipeline switch epoch.')
+    }
+    frozen = Object.freeze({ kind: 'pipeline_switch', runtimeId: spec.runtimeId, epoch: spec.epoch, enabled: spec.enabled })
   } else if (spec.kind === 'hold') {
     if (!isOpaqueId(spec.runtimeId)) throw new ApiError(0, 'invalid_intent', 'Select the observed Runtime identity; no request was sent.')
     frozen = Object.freeze({ kind: 'hold', runtimeId: spec.runtimeId })
@@ -35,6 +41,7 @@ export function newControlIntent(spec: ControlSpec, principalId: string, key: st
 }
 
 export function intentTarget(spec: ControlSpec): string {
+  if (spec.kind === 'pipeline_switch') return `Runtime ${spec.runtimeId} · pipeline Autofix ${spec.enabled ? 'On' : 'Off'} · epoch ${spec.epoch}`
   if (spec.kind === 'hold') return `Runtime ${spec.runtimeId} · Automation Hold`
   return spec.kind === 'start' ? `Project #${spec.resource.project_id} · ${spec.resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}${spec.resource.resource_iid}`
     : spec.kind === 'reset_budget' ? `Project #${spec.projectId} · MR !${spec.mrId}` : `Job #${spec.jobId}`

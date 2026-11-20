@@ -5,6 +5,7 @@ import LoginScreen from './auth/LoginScreen'
 import { useAuth } from './auth/useAuth'
 import { ErrorNotice } from './ui/common'
 import Overview from './screens/Overview'
+import MergeRequests from './screens/MergeRequests'
 import Jobs from './screens/Jobs'
 import JobDetail from './screens/JobDetail'
 import Budgets from './screens/Budgets'
@@ -16,13 +17,14 @@ import ControlsProvider from './controls/ControlsProvider'
 import ControlOverlay from './controls/ControlOverlay'
 import AutomationProvider from './controls/AutomationProvider'
 import AutomationHold from './controls/AutomationHold'
+import PipelineAutomationSwitch from './controls/PipelineAutomationSwitch'
 import FixtureToolbar from './fixtures/FixtureToolbar'
 import type { FixtureBackend } from './fixtures/backend'
 import RouteFocus from './ui/RouteFocus'
 import type { DashboardBuildInfo } from './public-config'
 import { useMediaQuery } from './ui/viewport'
 
-const destinations = [['/', 'Overview'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
+const destinations = [['/', 'Overview'], ['/merge-requests', 'Owned MRs'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
 
 function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend'; fixture?: FixtureBackend; buildInfo: DashboardBuildInfo }) {
   const auth = useAuth()
@@ -53,9 +55,10 @@ function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend
         <RouteFocus />
         {auth.stale && <p className="notice warn" role="status">Session connection stale / disconnected. Retained data is not current; controls are paused.</p>}
         {auth.error && <ErrorNotice error={auth.error} />}
-        <AutomationProvider><AutomationHold /><ControlOverlay />
+        <AutomationProvider><AutomationHold /><PipelineAutomationSwitch /><ControlOverlay />
         <ProjectsProvider><Routes>
           <Route path="/" element={<Overview />} />
+          <Route path="/merge-requests" element={<MergeRequests />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/jobs/:jobId" element={<JobDetail />} />
           <Route path="/budgets" element={<Budgets />} />
