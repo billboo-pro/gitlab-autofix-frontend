@@ -164,6 +164,18 @@ export class MonitoringClient {
     return result
   }
 
+  async readyIssues(projectId: number, page = 1, signal?: AbortSignal): Promise<Schema<'ReadyIssuePage'>> {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100) throw new ApiError(0, 'invalid_filter', 'Choose an issue page from 1 to 100.')
+    const result = await this.request<Schema<'ReadyIssuePage'>>(`/projects/${idPath(projectId)}/ready-issues?page=${page}`, { signal })
+    if (!Array.isArray(result.items) || result.items.length > 10 || result.page !== page || result.page_size !== 10
+        || typeof result.stale !== 'boolean' || !['available', 'cached', 'unavailable'].includes(result.availability)
+        || result.items.some((item) => item.project_id !== projectId || !Number.isSafeInteger(item.issue_iid) || item.issue_iid < 1
+          || typeof item.title !== 'string' || typeof item.can_run !== 'boolean')) {
+      throw new ApiError(0, 'invalid_response', 'Ready issue response does not match the requested project/page.')
+    }
+    return result
+  }
+
   jobs(filters: JobFilters = {}, signal?: AbortSignal): Promise<Schema<'JobPage'>> {
     return this.request(this.query('/jobs', filters), { signal })
   }

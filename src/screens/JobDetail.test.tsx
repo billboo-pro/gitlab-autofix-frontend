@@ -19,6 +19,7 @@ describe('independent job evidence', () => {
     expect(screen.getByText(/Full issue acceptance is not established/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Unverified agent claim' })).toBeInTheDocument()
     expect(screen.getByText(/Cancellation is not rollback/)).toBeInTheDocument()
+    expect(screen.getByText('Canceled — not a publication rollback')).toBeInTheDocument()
   })
 
   it('explicitly represents missing legacy context, reports, verification, publication and logs', async () => {

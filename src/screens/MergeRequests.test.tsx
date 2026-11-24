@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../App'
@@ -32,7 +32,7 @@ describe('owned merge requests', () => {
     expect(await screen.findByText('Owned parser repair')).toBeInTheDocument()
     expect(screen.getByText('fix/parser')).toBeInTheDocument()
     expect(screen.getByText('main')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Run / Retry Autofix: MR !72' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Queue fix: MR !72' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Open MR !72 in GitLab' })).toHaveAttribute('href', snapshot.items[0].web_url)
   })
 
@@ -49,18 +49,33 @@ describe('owned merge requests', () => {
     </MemoryRouter>)
 
     await screen.findByText('Running repair')
-    expect(screen.getByRole('button', { name: 'Run / Retry Autofix: MR !68' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Queue fix: MR !68' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancel job' })).toBeEnabled()
   })
 
-  it('does not offer deferred auto-issue work in the manual start form', async () => {
+  it('offers issue and MR manual start and queues the requested issue resource', async () => {
     const backend = createFixtureBackend({ authenticated: true })
-    render(<MemoryRouter><App client={new MonitoringClient(backend.fetch)} mode="fixtures" /></MemoryRouter>)
+    const posts: { path: string; body: unknown }[] = []
+    const client = new MonitoringClient((input, init) => {
+      if (init?.method === 'POST') posts.push({ path: String(input), body: JSON.parse(String(init.body)) })
+      return backend.fetch(input, init)
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><App client={client} mode="fixtures" /></MemoryRouter>)
+    const form = await screen.findByRole('region', { name: 'Manual start' })
 
-    await screen.findByRole('region', { name: 'Manual start' })
+    expect(screen.getByRole('option', { name: 'Issue' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Merge request' })).toBeInTheDocument()
+    expect(screen.getByText(/Issues and MRs/)).toBeInTheDocument()
 
-    expect(screen.queryByRole('option', { name: 'Issue' })).not.toBeInTheDocument()
-    expect(screen.getByText(/MR repair only/)).toBeInTheDocument()
+    await user.selectOptions(within(form).getByLabelText('Project'), '123')
+    await user.selectOptions(within(form).getByLabelText('Resource type'), 'issue')
+    await user.type(within(form).getByLabelText('Resource number (IID)'), '45')
+    await user.click(screen.getByRole('button', { name: 'Review start' }))
+    await user.click(screen.getByRole('button', { name: 'Queue work' }))
+
+    await screen.findByRole('region', { name: 'Recorded action result' })
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45 } }])
   })
 
   it('confirms a fresh MR retry and sends only its requested resource without resetting budget', async () => {
@@ -72,16 +87,35 @@ describe('owned merge requests', () => {
     })
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={['/merge-requests?project_id=123']}><App client={client} mode="fixtures" /></MemoryRouter>)
-    await user.click(await screen.findByRole('button', { name: 'Run / Retry Autofix: MR !72' }))
-    expect(screen.getByRole('dialog', { name: 'Confirm Run / Retry Autofix' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Queue fix: MR !72' }))
+    expect(screen.getByRole('dialog', { name: 'Confirm Queue fix' })).toBeInTheDocument()
     expect(posts).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: 'Queue Autofix' }))
+    await user.click(screen.getByRole('button', { name: 'Queue fix' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
     expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'merge_request', resource_iid: 72 } }])
     expect((await client.budget(123, 72)).attempts_used).toBe(0)
     expect((await client.jobs({ project_id: 123, resource_type: 'merge_request', resource_iid: 72 })).items).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /enable|resume automation/i })).not.toBeInTheDocument()
+  })
+
+  it('shows the fixed Banter project label instead of a picker when one project is configured', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const soleProjects: Schema<'ProjectList'> = {
+      items: [{ id: 123, path: 'devops/scripts/banter', web_url: 'https://gitlab.example.test/devops/scripts/banter' }],
+      observed_at: '2026-11-20T00:00:00Z',
+    }
+    const transport: typeof fetch = (input, init) => {
+      const url = String(input)
+      if (url === '/api/v1/projects') return Promise.resolve(Response.json(soleProjects))
+      if (url.startsWith('/api/v1/projects/123/merge-requests?')) return Promise.resolve(Response.json(snapshot))
+      return backend.fetch(input, init)
+    }
+    render(<MemoryRouter initialEntries={['/merge-requests']}><App client={new MonitoringClient(transport)} mode="fixtures" /></MemoryRouter>)
+
+    expect(await screen.findByText('devops/scripts/banter')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Project')).not.toBeInTheDocument()
+    expect(await screen.findByText('Owned parser repair')).toBeInTheDocument()
   })
 })

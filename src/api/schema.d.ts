@@ -186,6 +186,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/ready-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Ready open issue snapshots for the configured owner
+         * @description Shared bounded metadata cache for open issues assigned to the configured Automation Owner and labelled ready-for-agent. Only enabled execution adapters may refresh GitLab metadata; held requests return stale cached or unavailable data without outbound reads. Browser polling does not multiply upstream requests. Issue membership, readiness and can_run are observations, not execution authority; controls recheck scope and targets. No GitLab credentials or raw response objects are exposed.
+         */
+        get: operations["list_ready_issues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -570,6 +592,34 @@ export interface components {
         };
         OwnedMergeRequestPage: {
             items: components["schemas"]["OwnedMergeRequest"][];
+            page: number;
+            /** @constant */
+            page_size: 10;
+            next_page: number | null;
+            owner_id: components["schemas"]["NullableId"];
+            /** @enum {string} */
+            availability: "available" | "cached" | "unavailable";
+            stale: boolean;
+            reason: components["schemas"]["NullableText"];
+            gitlab_observed_at: components["schemas"]["NullableTimestamp"];
+            observed_at: components["schemas"]["UtcTimestamp"];
+        };
+        ReadyIssue: {
+            project_id: components["schemas"]["IntegerId"];
+            issue_iid: components["schemas"]["IntegerId"];
+            title: string;
+            assigned_owner_id: components["schemas"]["NullableId"];
+            /** @enum {string} */
+            readiness: "ready" | "not_ready" | "unknown";
+            updated_at: components["schemas"]["NullableTimestamp"];
+            /** Format: uri */
+            web_url: string;
+            job: components["schemas"]["JobSummary"] | null;
+            can_run: boolean;
+            run_block_reason: components["schemas"]["NullableText"];
+        };
+        ReadyIssuePage: {
+            items: components["schemas"]["ReadyIssue"][];
             page: number;
             /** @constant */
             page_size: 10;
@@ -1383,6 +1433,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnedMergeRequestPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    list_ready_issues: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ready issue snapshot */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyIssuePage"];
                 };
             };
             default: components["responses"]["Error"];

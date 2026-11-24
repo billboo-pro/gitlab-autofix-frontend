@@ -5,6 +5,7 @@ import LoginScreen from './auth/LoginScreen'
 import { useAuth } from './auth/useAuth'
 import { ErrorNotice } from './ui/common'
 import Overview from './screens/Overview'
+import Issues from './screens/Issues'
 import MergeRequests from './screens/MergeRequests'
 import Jobs from './screens/Jobs'
 import JobDetail from './screens/JobDetail'
@@ -24,7 +25,7 @@ import RouteFocus from './ui/RouteFocus'
 import type { DashboardBuildInfo } from './public-config'
 import { useMediaQuery } from './ui/viewport'
 
-const destinations = [['/', 'Overview'], ['/merge-requests', 'Owned MRs'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
+const destinations = [['/', 'Overview'], ['/issues', 'Issues'], ['/merge-requests', 'Owned MRs'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
 
 function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend'; fixture?: FixtureBackend; buildInfo: DashboardBuildInfo }) {
   const auth = useAuth()
@@ -58,6 +59,7 @@ function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend
         <AutomationProvider><AutomationHold /><PipelineAutomationSwitch /><ControlOverlay />
         <ProjectsProvider><Routes>
           <Route path="/" element={<Overview />} />
+          <Route path="/issues" element={<Issues />} />
           <Route path="/merge-requests" element={<MergeRequests />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/jobs/:jobId" element={<JobDetail />} />

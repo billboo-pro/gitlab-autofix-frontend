@@ -9,6 +9,7 @@ import Logs from '../evidence/Logs'
 import Artifacts from '../evidence/Artifacts'
 import JobControls from '../controls/JobControls'
 import { Badge, Empty, QueryStatus, Timestamp, WebLink } from '../ui/common'
+import { lifecycleMeaning } from '../ui/job-status'
 
 function NarrativeList({ values }: { values: string[] }) {
   return values.length ? <ul className="list-disc space-y-2 pl-5">{values.map((text, index) => <li className="whitespace-pre-wrap break-words" key={index}>{text}</li>)}</ul>
@@ -39,6 +40,7 @@ function JobView({ id }: { id: number }) {
         <div className="card-heading"><h2 id="job-summary-heading">Execution summary</h2><Badge value={job.execution_mode} /></div>
         <dl className="facts p-5 lg:grid-cols-3">
           <div><dt>Job lifecycle</dt><dd><Badge value={job.lifecycle} /></dd></div>
+          <div><dt>Lifecycle meaning</dt><dd>{lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase }) ?? 'Not determined'}</dd></div>
           <div><dt>Execution outcome</dt><dd>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'canceled' || job.outcome === 'needs_human' ? 'warn' : undefined} /> : 'Not terminal'}</dd></div>
           <div><dt>Cancellation request</dt><dd>{job.cancel_requested ? 'Requested — not proof of stopping' : 'Not requested'}</dd></div>
           <div><dt>Queued / created</dt><dd><Timestamp value={job.created_at} /></dd></div>

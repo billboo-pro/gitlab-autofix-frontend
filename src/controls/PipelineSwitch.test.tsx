@@ -41,7 +41,7 @@ describe('pipeline automation switch', () => {
     expect(screen.getByRole('switch', { name: 'Autofix failed pipelines' })).toBeDisabled()
     expect(screen.getByText(/Stopping MR agents/)).toBeInTheDocument()
     expect(screen.getByText('Owned parser repair')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Run / Retry Autofix: MR !72' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Queue fix: MR !72' })).toBeDisabled()
     expect((await client.job(10)).job.cancel_requested).toBe(true)
     expect(posts).toEqual(['/api/v1/automation/pipeline-switch'])
   })

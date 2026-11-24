@@ -2,35 +2,39 @@ import { useState } from 'react'
 import { parseId } from '../api/identifiers'
 import { useAuth } from '../auth/useAuth'
 import { useProjects } from '../data/useProjects'
+import { useSoleProject } from '../data/useSoleProject'
 import ProjectSelect from '../ui/ProjectSelect'
 import { useControls } from './useControls'
 import { useAutomation } from './useAutomation'
 
+type ResourceType = 'issue' | 'merge_request'
+
 export default function ManualStart({ stale, dryRun }: { stale: boolean; dryRun: boolean | null }) {
   const auth = useAuth()
   const projects = useProjects()
+  const sole = useSoleProject()
   const { controller } = useControls()
   const automation = useAutomation()
   const [project, setProject] = useState('')
-  const type = 'merge_request' as const
+  const [type, setType] = useState<ResourceType>('merge_request')
   const [iid, setIid] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const disabled = !automation.changesAllowed || stale || auth.stale || auth.pending || projects.stale || !projects.data || controller.blocked
-  return <section className="card mb-6" aria-labelledby="manual-start-heading"><div className="card-heading"><h2 id="manual-start-heading">Manual start</h2><span className="small muted">MR repair only · current pipeline and normal backend policy</span></div><div className="p-5">
+  const disabled = !automation.changesAllowed || stale || auth.stale || auth.pending || (sole === null && (projects.stale || !projects.data)) || controller.blocked
+  return <section className="card mb-6" aria-labelledby="manual-start-heading"><div className="card-heading"><h2 id="manual-start-heading">Manual start</h2><span className="small muted">Issues and MRs · backend-owned eligibility, scope and normal policy</span></div><div className="p-5">
     <form className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_auto]" onSubmit={(event) => {
       event.preventDefault()
       if (disabled) return
-      const projectId = parseId(project)
+      const projectId = sole ? sole.id : parseId(project)
       const resourceId = parseId(iid)
-      if (projectId === null || resourceId === null || !projects.data?.items.some((item) => item.id === projectId)) {
-        setError('Choose a configured project and enter a positive safe integer MR number.'); return
+      if (projectId === null || resourceId === null || (sole === null && !projects.data?.items.some((item) => item.id === projectId))) {
+        setError('Choose a configured project and enter a positive safe integer resource number.'); return
       }
       setError(null)
       controller.begin({ kind: 'start', resource: { project_id: projectId, resource_type: type, resource_iid: resourceId } },
-        'Confirm manual start', `Queue normal work for this requested resource, not a caller-chosen execution target. Current service mode: ${dryRun === null ? 'unknown' : dryRun ? 'dry run' : 'live'}. Eligibility, latest MR pipeline, scope, budgets and final execution admission remain backend-owned.`, 'Queue work')
+        'Confirm manual start', `Queue normal work for this requested ${type === 'issue' ? 'issue' : 'merge request'}, not a caller-chosen execution target. Current service mode: ${dryRun === null ? 'unknown' : dryRun ? 'dry run' : 'live'}. Eligibility, latest MR pipeline, scope, budgets and final execution admission remain backend-owned.`, 'Queue work')
     }}>
-      <ProjectSelect value={project} onChange={setProject} disabled={disabled} />
-      <label>Resource type<select value={type} disabled><option value="merge_request">Merge request</option></select></label>
+      {sole ? <p className="m-0 self-center">Project <code>{sole.path}</code> · #{sole.id}</p> : <ProjectSelect value={project} onChange={setProject} disabled={disabled} />}
+      <label>Resource type<select name="resource_type" value={type} disabled={disabled} onChange={(event) => setType(event.target.value as ResourceType)}><option value="issue">Issue</option><option value="merge_request">Merge request</option></select></label>
       <label>Resource number (IID)<input name="resource_iid" type="number" min={1} max={Number.MAX_SAFE_INTEGER} step={1} value={iid} required disabled={disabled} onChange={(event) => setIid(event.target.value)} /></label>
       <button className="primary" type="submit" disabled={disabled}>Review start</button>
     </form>

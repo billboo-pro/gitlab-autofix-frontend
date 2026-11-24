@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe('accessible rendered dashboard seams', () => {
   it.each([
-    ['/', 'Overview'], ['/jobs', 'Jobs'], ['/jobs/7', 'Job #7'], ['/jobs/4', 'Job #4'],
+    ['/', 'Overview'], ['/issues?project_id=123', 'Ready issues'], ['/jobs', 'Jobs'], ['/jobs/7', 'Job #7'], ['/jobs/4', 'Job #4'],
     ['/budgets?project_id=123&mr_iid=69', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions'],
     ['/actions/d32bd894-dfa2-4c1d-897d-9e643f518711', 'Action d32bd894'],
   ])('has no automated semantic accessibility violations on %s', async (route, heading) => {

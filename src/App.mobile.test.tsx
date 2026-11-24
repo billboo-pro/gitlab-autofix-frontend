@@ -8,14 +8,14 @@ import { createFixtureBackend } from './fixtures/backend'
 import { stubViewport } from './test/viewport'
 
 describe('phone primary-navigation seam', () => {
-  it('mounts one six-destination navigation without the desktop sidebar', async () => {
+  it('mounts one seven-destination navigation without the desktop sidebar', async () => {
     stubViewport(false)
     const backend = createFixtureBackend({ authenticated: true })
     render(<MemoryRouter><App client={new MonitoringClient(backend.fetch)} mode="fixtures" /></MemoryRouter>)
     await screen.findByRole('heading', { name: 'Overview', level: 1 })
     const navigation = screen.getByRole('navigation', { name: 'Primary' })
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
-    expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Owned MRs', 'Jobs', 'Budgets', 'Receipts', 'Actions'])
+    expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Issues', 'Owned MRs', 'Jobs', 'Budgets', 'Receipts', 'Actions'])
     expect(within(navigation).getByRole('link', { name: 'Overview', current: 'page' })).toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.getByText(/^Build /)).toBeInTheDocument()

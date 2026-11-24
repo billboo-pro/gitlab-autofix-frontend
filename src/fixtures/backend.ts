@@ -314,6 +314,27 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         gitlab_observed_at: '2026-11-20T00:00:00Z', observed_at: now() }
       return Response.json(response, { headers: { 'Cache-Control': 'no-store' } })
     }
+    const readyIssues = path.match(/^\/projects\/(\d+)\/ready-issues$/)
+    if (readyIssues && method === 'GET') {
+      const projectId = Number(readyIssues[1])
+      const currentPage = Number(url.searchParams.get('page') ?? 1)
+      if (![123, 456].includes(projectId) || !Number.isInteger(currentPage) || currentPage < 1 || currentPage > 100) {
+        return fixtureError(422, 'invalid_fields', 'Choose a configured project and bounded issue page.')
+      }
+      const items: Schema<'ReadyIssue'>[] = (currentPage === 1 ? projectId === 123 ? [45, 91] : [1] : []).map((iid) => {
+        const job = [...details.values()].map((detail) => detail.job).filter((candidate) => candidate.project_id === projectId
+          && candidate.resource?.resource_type === 'issue' && candidate.resource.resource_iid === iid).sort((a, b) => b.id - a.id)[0] ?? null
+        const reason = automationState !== 'enabled' ? 'Automation is held.' : null
+        return { project_id: projectId, issue_iid: iid, title: iid === 45 ? 'Ready parser issue' : 'Ready build issue',
+          assigned_owner_id: 7, readiness: 'ready', updated_at: '2026-11-20T00:00:00Z',
+          web_url: `https://gitlab.example.test/demo/project/-/issues/${iid}`, job, can_run: reason === null, run_block_reason: reason }
+      })
+      const response: Schema<'ReadyIssuePage'> = { items, page: currentPage, page_size: 10, next_page: null,
+        owner_id: 7, availability: automationState === 'enabled' ? 'available' : 'cached', stale: automationState !== 'enabled',
+        reason: automationState === 'enabled' ? null : 'Retained issue metadata is stale while held.',
+        gitlab_observed_at: '2026-11-20T00:00:00Z', observed_at: now() }
+      return Response.json(response, { headers: { 'Cache-Control': 'no-store' } })
+    }
     if (path === '/jobs' && method === 'GET') {
       const q = url.searchParams
       if (q.has('resource_iid') && (!q.has('project_id') || !q.has('resource_type'))) {

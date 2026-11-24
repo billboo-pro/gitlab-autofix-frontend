@@ -4,9 +4,11 @@ import type { Schema } from '../api/types'
 import { parseId } from '../api/identifiers'
 import { useAuth } from '../auth/useAuth'
 import { usePolling } from '../data/usePolling'
+import { useSoleProject } from '../data/useSoleProject'
 import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
 import JobControls from '../controls/JobControls'
+import BanterProject from '../ui/BanterProject'
 import ProjectSelect from '../ui/ProjectSelect'
 import { Badge, Empty, QueryStatus, Timestamp, WebLink } from '../ui/common'
 
@@ -24,9 +26,9 @@ function MRControls({ mr, stale, jobStale }: { mr: Schema<'OwnedMergeRequest'>; 
   const { controller } = useControls()
   const disabled = stale || !mr.can_run || !automation.changesAllowed || auth.stale || auth.pending || controller.blocked
   return <>
-    <button type="button" disabled={disabled} aria-label={`Run / Retry Autofix: MR !${mr.mr_iid}`}
+    <button type="button" disabled={disabled} aria-label={`Queue fix: MR !${mr.mr_iid}`}
       onClick={() => controller.begin({ kind: 'start', resource: { project_id: mr.project_id, resource_type: 'merge_request', resource_iid: mr.mr_iid } },
-        'Confirm Run / Retry Autofix', `Request a fresh job for MR !${mr.mr_iid}. The backend selects and checks the current failed pipeline, scope and remaining attempt budget. This does not resume an old agent, reset attempts or release Automation Hold.`, 'Queue Autofix')}>Run / Retry Autofix</button>
+        'Confirm Queue fix', `Request a fresh job for MR !${mr.mr_iid}. The backend rechecks ownership and the current failed pipeline, scope and remaining attempt budget before admitting work. This does not resume an old agent, reset attempts or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
     {mr.run_block_reason && <p className="small muted mt-3 mb-0">{mr.run_block_reason}</p>}
     {mr.job && <JobControls job={mr.job} stale={jobStale} />}
   </>
@@ -61,13 +63,15 @@ function Inventory({ projectId, page, onPage }: { projectId: number; page: numbe
 
 export default function MergeRequests() {
   const [params, setParams] = useSearchParams()
-  const projectId = parseId(params.get('project_id'))
+  const sole = useSoleProject()
+  const paramId = parseId(params.get('project_id'))
+  const projectId = sole ? sole.id : paramId
   const page = Number(params.get('page') ?? 1)
   const invalid = [...params.keys()].some((key) => !['project_id', 'page'].includes(key) || params.getAll(key).length !== 1)
-    || (params.size > 0 && projectId === null) || !Number.isSafeInteger(page) || page < 1 || page > 100
+    || (!sole && params.has('project_id') && paramId === null) || !Number.isSafeInteger(page) || page < 1 || page > 100
   return <>
     <div className="page-heading"><div><p className="eyebrow">FAILED-MR PIPELINE REPAIR</p><h1>Owned merge requests</h1><p className="muted">Open MRs authored by the configured Automation Owner. Job progress, publication and CI status are separate observations.</p></div></div>
-    <SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => setParams({ project_id: value })} />
+    {sole ? <BanterProject /> : <SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => setParams({ project_id: value })} />}
     {invalid ? <p className="notice danger">Choose a configured project and MR page from 1 to 100.</p> : projectId === null ? <Empty>Select a project to view its owned MRs.</Empty>
       : <Inventory key={`${projectId}:${page}`} projectId={projectId} page={page} onPage={(next) => setParams({ project_id: String(projectId), page: String(next) })} />}
   </>

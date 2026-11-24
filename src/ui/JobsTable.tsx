@@ -1,10 +1,16 @@
 import { Link } from 'react-router-dom'
 import type { Schema } from '../api/types'
 import { Badge, Empty, Timestamp } from './common'
+import { lifecycleMeaning } from './job-status'
 import { useAuth } from '../auth/useAuth'
 import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
 import { useMediaQuery } from './viewport'
+
+function JobMeaning({ job }: { job: Schema<'JobSummary'> }) {
+  const meaning = lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase })
+  return meaning ? <p className="small muted m-0">{meaning}</p> : null
+}
 
 export default function JobsTable({ jobs, caption, acknowledge = false, stale = false }: {
   jobs: Schema<'JobSummary'>[]; caption: string; acknowledge?: boolean; stale?: boolean
@@ -32,6 +38,7 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
       <p className="small muted">{job.context?.project_path ?? (job.project_id ? `Project #${job.project_id}` : 'Project not recorded')}
         {job.resource && ` · ${job.resource.resource_type === 'issue' ? '#' : '!'}${job.resource.resource_iid}`}</p>
       <div className="small muted">Observed phase: <Badge value={job.progress.phase} />{job.cancel_requested && <p>Cancellation requested</p>}</div>
+      <JobMeaning job={job} />
       <p className="small muted">Queued / created (UTC): <Timestamp value={job.created_at} /><br />Last output: <Timestamp value={job.progress.last_output_at} /></p>
       {seenAction(job)}
     </li>)}
@@ -46,7 +53,7 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
           <div className="small muted">{job.context?.project_path ?? (job.project_id ? `Project #${job.project_id}` : 'Project not recorded')}
             {job.resource && ` · ${job.resource.resource_type === 'issue' ? '#' : '!'}${job.resource.resource_iid}`}</div>
         </td>
-        <td><Badge value={job.lifecycle} />{job.cancel_requested && <div className="small muted">Cancellation requested</div>}</td>
+        <td><Badge value={job.lifecycle} />{job.cancel_requested && <div className="small muted">Cancellation requested</div>}<JobMeaning job={job} /></td>
         <td>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'needs_human' || job.outcome === 'canceled' ? 'warn' : undefined} /> : <span className="muted">Not terminal</span>}</td>
         <td><Badge value={job.progress.phase} /><div className="small muted">Last output: <Timestamp value={job.progress.last_output_at} /></div></td>
         <td>{job.attention.requires_human_review === true
