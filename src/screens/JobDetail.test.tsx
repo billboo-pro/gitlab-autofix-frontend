@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../App'
 import { MonitoringClient } from '../api/client'
+import type { Schema } from '../api/types'
 import { createFixtureBackend } from '../fixtures/backend'
 
 describe('independent job evidence', () => {
@@ -30,5 +31,23 @@ describe('independent job evidence', () => {
     expect(within(screen.getByRole('region', { name: 'Worker verification' })).getByText('unknown')).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'Incremental logs' })).findByText(/Not recorded — legacy evidence unavailable/)).toBeInTheDocument()
     expect(screen.queryByText('failed', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('reports verified review-remediation delivery as external review pending without claiming reviewer acceptance', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const baseDetail: Schema<'JobDetail'> = await (await backend.fetch('/api/v1/jobs/7')).json()
+    const reviewPending: Schema<'JobDetail'> = {
+      ...baseDetail,
+      job: { ...baseDetail.job, outcome: 'published', external_review_pending: true },
+      publication: { ...baseDetail.publication, status: 'verified', external_review_pending: true },
+    }
+    const transport: typeof fetch = (input, init) => String(input) === '/api/v1/jobs/7'
+      ? Promise.resolve(Response.json(reviewPending)) : backend.fetch(input, init)
+    render(<MemoryRouter initialEntries={['/jobs/7']}><App client={new MonitoringClient(transport)} mode="fixtures" /></MemoryRouter>)
+
+    expect(await screen.findByRole('heading', { name: 'Job #7', level: 1 })).toBeInTheDocument()
+    expect(screen.getAllByText(/Worker delivery verified — external review pending/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Pending — re-run reviewer on delivered head')).toBeInTheDocument()
+    expect(screen.queryByText('Done — Required Checks passed and worker publication verified')).not.toBeInTheDocument()
   })
 })

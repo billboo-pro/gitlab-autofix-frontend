@@ -9,6 +9,7 @@ export function lifecycleMeaning(job: {
   lifecycle: Schema<'JobSummary'>['lifecycle']
   outcome: Schema<'JobSummary'>['outcome']
   phase: string | null
+  externalReviewPending?: boolean
 }): string | null {
   if (job.lifecycle === 'queued') return 'Waiting for the single worker'
   if (job.lifecycle === 'running') {
@@ -17,7 +18,9 @@ export function lifecycleMeaning(job: {
   if (job.lifecycle !== 'finished') return null
   switch (job.outcome) {
     case 'published':
-      return 'Done — Required Checks passed and worker publication verified'
+      return job.externalReviewPending
+        ? 'Worker delivery verified — external review pending'
+        : 'Done — Required Checks passed and worker publication verified'
     case 'reported':
       return 'Reported — no code delivery'
     case 'canceled':

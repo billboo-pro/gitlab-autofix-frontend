@@ -17,6 +17,14 @@ describe('observed lifecycle meaning', () => {
     expect(meaning('finished', 'published')).toBe(
       'Done — Required Checks passed and worker publication verified',
     )
+    expect(
+      lifecycleMeaning({
+        lifecycle: 'finished',
+        outcome: 'published',
+        phase: 'finalizing',
+        externalReviewPending: true,
+      }),
+    ).toBe('Worker delivery verified — external review pending')
     expect(meaning('finished', 'reported')).toBe('Reported — no code delivery')
     expect(meaning('finished', 'canceled')).toBe('Canceled — not a publication rollback')
     expect(meaning('finished', 'needs_human')).toContain('Needs review')

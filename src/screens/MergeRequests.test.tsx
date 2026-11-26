@@ -118,4 +118,26 @@ describe('owned merge requests', () => {
     expect(screen.queryByLabelText('Project')).not.toBeInTheDocument()
     expect(await screen.findByText('Owned parser repair')).toBeInTheDocument()
   })
+
+  it('surfaces the observed failure classification on owned MRs', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const reviewSnapshot = {
+      ...snapshot,
+      items: [{
+        ...snapshot.items[0],
+        failure_classification: 'review_failure',
+        can_run: false,
+        run_block_reason: 'Latest pipeline failed the review gate; review remediation is disabled.',
+      }],
+    }
+    const transport: typeof fetch = (input, init) => String(input).startsWith('/api/v1/projects/123/merge-requests?')
+      ? Promise.resolve(Response.json(reviewSnapshot)) : backend.fetch(input, init)
+    render(<MemoryRouter initialEntries={['/merge-requests?project_id=123']}>
+      <App client={new MonitoringClient(transport)} mode="fixtures" />
+    </MemoryRouter>)
+
+    expect(await screen.findByText('review failure')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Queue fix: MR !72' })).toBeDisabled()
+    expect(screen.getByText(/review remediation is disabled/)).toBeInTheDocument()
+  })
 })

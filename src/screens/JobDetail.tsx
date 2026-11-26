@@ -36,11 +36,12 @@ function JobView({ id }: { id: number }) {
     {data && job && <>
       <p className="notice mb-6">Full issue acceptance is not established by passing checks or verified publication. Lifecycle, execution outcome, agent claims, verification and publication are separate.</p>
       {job.outcome === 'canceled' && <p className="notice warn mb-6">Cancellation is not rollback. Any independently observed publication remains visible even on this canceled job.</p>}
+      {(data.publication.external_review_pending || job.external_review_pending) && <p className="notice warn mb-6">Worker delivery verified — external review pending. Passing worker checks do not establish AI or human reviewer acceptance.</p>}
       <section className="card mb-6" aria-labelledby="job-summary-heading">
         <div className="card-heading"><h2 id="job-summary-heading">Execution summary</h2><Badge value={job.execution_mode} /></div>
         <dl className="facts p-5 lg:grid-cols-3">
           <div><dt>Job lifecycle</dt><dd><Badge value={job.lifecycle} /></dd></div>
-          <div><dt>Lifecycle meaning</dt><dd>{lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase }) ?? 'Not determined'}</dd></div>
+          <div><dt>Lifecycle meaning</dt><dd>{lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase, externalReviewPending: data.publication.external_review_pending === true || job.external_review_pending === true }) ?? 'Not determined'}</dd></div>
           <div><dt>Execution outcome</dt><dd>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'canceled' || job.outcome === 'needs_human' ? 'warn' : undefined} /> : 'Not terminal'}</dd></div>
           <div><dt>Cancellation request</dt><dd>{job.cancel_requested ? 'Requested — not proof of stopping' : 'Not requested'}</dd></div>
           <div><dt>Queued / created</dt><dd><Timestamp value={job.created_at} /></dd></div>
@@ -127,6 +128,7 @@ function JobView({ id }: { id: number }) {
             <div><dt>Observed publication branch</dt><dd><code>{data.publication.branch ?? 'Not recorded'}</code></dd></div>
             <div><dt>Published MR association</dt><dd><ResourceLabel resource={data.publication.merge_request} /></dd></div>
             <div><dt>Delivery observed at</dt><dd><Timestamp value={data.publication.observed_at} /></dd></div>
+            <div><dt>External review</dt><dd>{data.publication.external_review_pending ? 'Pending — re-run reviewer on delivered head' : 'Not gated on review remediation'}</dd></div>
             <div><dt>Published resource link</dt><dd><WebLink url={data.publication.web_url}>Open published MR ↗</WebLink></dd></div>
           </dl><p className="small muted mt-4 mb-0">Delivery evidence is retained on cancellation. Verified publication is not CI success or full issue acceptance.</p>
         </div></section>

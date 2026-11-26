@@ -8,7 +8,12 @@ import { useAutomation } from '../controls/useAutomation'
 import { useMediaQuery } from './viewport'
 
 function JobMeaning({ job }: { job: Schema<'JobSummary'> }) {
-  const meaning = lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase })
+  const meaning = lifecycleMeaning({
+    lifecycle: job.lifecycle,
+    outcome: job.outcome,
+    phase: job.progress.phase,
+    externalReviewPending: job.external_review_pending === true,
+  })
   return meaning ? <p className="small muted m-0">{meaning}</p> : null
 }
 

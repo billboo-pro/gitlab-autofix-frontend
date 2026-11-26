@@ -50,7 +50,7 @@ function Inventory({ projectId, page, onPage }: { projectId: number; page: numbe
           <div className="card-heading"><h2 id={`mr-${mr.mr_iid}-heading`}>MR !{mr.mr_iid} · <span>{mr.title}</span></h2><Badge value={mr.pipeline_status} /></div>
           <div className="p-5"><dl className="facts lg:grid-cols-3">
             <div><dt>Source → target</dt><dd><code>{mr.source_branch ?? 'Unknown'}</code> → <code>{mr.target_branch ?? 'Unknown'}</code></dd></div>
-            <div><dt>Observed CI</dt><dd><Badge value={mr.pipeline_status} /> · pipeline #{mr.pipeline_id ?? 'unknown'}{mr.pipeline_current === false && ' · source coverage unverified'}</dd></div>
+            <div><dt>Observed CI</dt><dd><Badge value={mr.pipeline_status} /> · pipeline #{mr.pipeline_id ?? 'unknown'}{mr.failure_classification && <> · failure class <Badge value={mr.failure_classification} tone={mr.failure_classification === 'code_failure' ? undefined : 'warn'} /></>}{mr.pipeline_current === false && ' · source coverage unverified'}</dd></div>
             <div><dt>MR updated</dt><dd><Timestamp value={mr.updated_at} /></dd></div>
             <div><dt>Autofix work</dt><dd>{mr.job ? <><Link to={`/jobs/${mr.job.id}`}>Job #{mr.job.id}</Link> · <Badge value={mr.job.lifecycle} /><div className="small muted">Phase: <Badge value={mr.job.progress.phase} /> · outcome: <Badge value={mr.job.outcome} /></div></> : 'No recorded job'}</dd></div>
           </dl><p className="mt-4"><WebLink url={mr.web_url}>Open MR !{mr.mr_iid} in GitLab</WebLink></p><MRControls mr={mr} stale={stale} jobStale={query.stale || !!query.error} /></div>

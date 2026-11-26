@@ -583,6 +583,11 @@ export interface components {
             pipeline_id: components["schemas"]["NullableId"];
             pipeline_status: string | null;
             pipeline_current: boolean | null;
+            /**
+             * @description Bounded failure class when observed; null when not failed or not inspected.
+             * @enum {string|null}
+             */
+            failure_classification?: "code_failure" | "review_failure" | "infra_failure" | "unknown" | null;
             updated_at: components["schemas"]["NullableTimestamp"];
             /** Format: uri */
             web_url: string;
@@ -701,6 +706,8 @@ export interface components {
             cancel_requested: boolean;
             /** @description Observed affordance only; the command rechecks transitions atomically */
             can_cancel: boolean;
+            /** @description True when worker delivery is verified for a review-gate remediation and external re-review is still required. */
+            external_review_pending?: boolean;
         };
         JobPage: {
             items: components["schemas"]["JobSummary"][];
@@ -765,6 +772,8 @@ export interface components {
             /** Format: uri */
             web_url: string | null;
             observed_at: components["schemas"]["NullableTimestamp"];
+            /** @description True when worker delivery is verified for a review-gate remediation; external re-review remains required before mergeability. */
+            external_review_pending?: boolean;
         };
         /**
          * @example {
