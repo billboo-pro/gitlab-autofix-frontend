@@ -47,12 +47,14 @@ function IssueControls({ issue, stale, jobStale }: { issue: Schema<'ReadyIssue'>
   const auth = useAuth()
   const automation = useAutomation()
   const { controller } = useControls()
-  const disabled = stale || !issue.can_run || !automation.changesAllowed || auth.stale || auth.pending || controller.blocked
+  const isBlocked = issue.blocker_status === 'blocked'
+  const disabled = stale || isBlocked || !issue.can_run || !automation.changesAllowed || auth.stale || auth.pending || controller.blocked
+  const blockReason = issue.run_block_reason ?? (isBlocked ? 'Issue is blocked by open prerequisites.' : null)
   return <>
     <button type="button" disabled={disabled} aria-label={`Queue fix: issue #${issue.issue_iid}`}
       onClick={() => controller.begin({ kind: 'start', resource: { project_id: issue.project_id, resource_type: 'issue', resource_iid: issue.issue_iid } },
         'Confirm Queue fix', `Request a fresh job for issue #${issue.issue_iid}. The backend rechecks assignment, readiness, scope and the current target before admitting work. This does not resume an old agent or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
-    {issue.run_block_reason && <p className="small muted mt-3 mb-0">{issue.run_block_reason}</p>}
+    {blockReason && <p className="small muted mt-3 mb-0">{blockReason}</p>}
     {issue.job && <JobControls job={issue.job} stale={jobStale} />}
   </>
 }

@@ -70,6 +70,9 @@ describe('ready issues', () => {
     expect(screen.getByText(/Closed schema prerequisite/)).toBeInTheDocument()
     expect(screen.getByText('platform/core#7')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Queue fix: issue #45' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Queue fix: issue #77' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Queue fix: issue #91' })).toBeDisabled()
+    expect(screen.getByText('Issue is blocked by open prerequisites.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open issue #45 in GitLab' })).toHaveAttribute('href', snapshot.items[0].web_url)
   })
 

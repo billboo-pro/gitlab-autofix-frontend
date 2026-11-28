@@ -324,16 +324,17 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       const items: Schema<'ReadyIssue'>[] = (currentPage === 1 ? projectId === 123 ? [45, 91] : [1] : []).map((iid) => {
         const job = [...details.values()].map((detail) => detail.job).filter((candidate) => candidate.project_id === projectId
           && candidate.resource?.resource_type === 'issue' && candidate.resource.resource_iid === iid).sort((a, b) => b.id - a.id)[0] ?? null
-        const reason = automationState !== 'enabled' ? 'Automation is held.' : null
         const blockedBy: Schema<'IssueBlocker'>[] = iid === 91 ? [{
           project_id: projectId, issue_iid: 12, reference: '#12', title: 'Finalize search index schema',
           state: 'opened', web_url: `https://gitlab.example.test/demo/project/-/issues/12`,
         }] : []
+        const blockerStatus: Schema<'ReadyIssue'>['blocker_status'] = blockedBy.length === 0 ? 'none' : 'blocked'
+        const reason = automationState !== 'enabled' ? 'Automation is held.' : blockerStatus === 'blocked' ? 'Issue is blocked by open prerequisites.' : null
         return { project_id: projectId, issue_iid: iid, title: iid === 45 ? 'Ready parser issue' : 'Ready build issue',
           assigned_owner_id: 7, readiness: 'ready',
           created_at: iid === 45 ? '2026-11-18T09:30:00Z' : '2026-11-19T14:15:00Z',
           updated_at: '2026-11-20T00:00:00Z',
-          blocker_status: blockedBy.length === 0 ? 'none' : 'blocked',
+          blocker_status: blockerStatus,
           blocked_by: blockedBy,
           web_url: `https://gitlab.example.test/demo/project/-/issues/${iid}`, job, can_run: reason === null, run_block_reason: reason }
       })
