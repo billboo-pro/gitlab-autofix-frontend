@@ -609,12 +609,14 @@ export interface components {
             gitlab_observed_at: components["schemas"]["NullableTimestamp"];
             observed_at: components["schemas"]["UtcTimestamp"];
         };
-        /** @description Observed blocker entry from the issue's blocked-by section/links, regardless of whether the referenced issue is currently open or closed. */
+        /** @description Observed blocker entry from the issue's blocked-by section/links, enriched with current Open/Closed state from a batched snapshot lookup. */
         IssueBlocker: {
             project_id: components["schemas"]["NullableId"];
             issue_iid: components["schemas"]["IntegerId"];
             reference: string;
             title: string;
+            /** @enum {string} */
+            state: "opened" | "closed" | "unknown";
             /** Format: uri */
             web_url: string | null;
         };
@@ -627,6 +629,8 @@ export interface components {
             readiness: "ready" | "not_ready" | "unknown";
             created_at: components["schemas"]["NullableTimestamp"];
             updated_at: components["schemas"]["NullableTimestamp"];
+            /** @enum {string} */
+            blocker_status: "none" | "unblocked" | "blocked";
             blocked_by: components["schemas"]["IssueBlocker"][];
             /** Format: uri */
             web_url: string;

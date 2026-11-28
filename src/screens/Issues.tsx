@@ -12,7 +12,7 @@ import BanterProject from '../ui/BanterProject'
 import ProjectSelect from '../ui/ProjectSelect'
 import { Badge, Empty, QueryStatus, Timestamp, WebLink } from '../ui/common'
 
-type BlockerStatusFilter = '' | 'none' | 'blocked'
+type BlockerStatusFilter = '' | 'none' | 'unblocked' | 'blocked'
 
 function SelectProject({ value, onSelect }: { value: string; onSelect: (value: string) => void }) {
   const [project, setProject] = useState(value)
@@ -22,13 +22,20 @@ function SelectProject({ value, onSelect }: { value: string; onSelect: (value: s
   }}><ProjectSelect value={project} onChange={setProject} /><button className="primary" type="submit">Show ready issues</button></form>
 }
 
-function BlockerInfo({ blockedBy }: { blockedBy: Schema<'IssueBlocker'>[] }) {
-  if (blockedBy.length === 0) return <Badge value="None" />
+function blockerStateBadge(state: Schema<'IssueBlocker'>['state']) {
+  if (state === 'closed') return <Badge value="Closed" tone="good" />
+  if (state === 'opened') return <Badge value="Open" tone="warn" />
+  return <Badge value="Unknown" />
+}
+
+function BlockerInfo({ status, blockedBy }: { status: Schema<'ReadyIssue'>['blocker_status']; blockedBy: Schema<'IssueBlocker'>[] }) {
+  if (status === 'none' || blockedBy.length === 0) return <Badge value="None" />
   return <>
-    <Badge value="Blocked" tone="warn" />
+    {status === 'unblocked' ? <Badge value="Unblocked" tone="good" /> : <Badge value="Blocked" tone="warn" />}
     <ul className="mt-2 mb-0 list-none p-0 small">{blockedBy.map((blocker) => {
       const label = blocker.reference.startsWith('#') ? `Issue ${blocker.reference}` : blocker.reference
-      return <li key={`${blocker.project_id ?? blocker.reference}:${blocker.issue_iid}`}>
+      return <li className="mt-1" key={`${blocker.project_id ?? blocker.reference}:${blocker.issue_iid}`}>
+        {blockerStateBadge(blocker.state)}{' '}
         {blocker.web_url ? <WebLink url={blocker.web_url}>{label}</WebLink> : <code>{label}</code>}
         {blocker.title ? ` · ${blocker.title}` : ''}
       </li>
@@ -59,10 +66,7 @@ function Inventory({ projectId, page, blockerStatus, onBlockerStatus, onPage }: 
   const query = usePolling(load)
   const data = query.data
   const stale = query.stale || !!query.error || !data || data.stale
-  const filteredItems = data ? data.items.filter((issue) =>
-    blockerStatus === 'none' ? issue.blocked_by.length === 0
-      : blockerStatus === 'blocked' ? issue.blocked_by.length > 0
-        : true) : []
+  const filteredItems = data ? data.items.filter((issue) => !blockerStatus || issue.blocker_status === blockerStatus) : []
   return <>
     <section className="card p-5 mb-6" aria-label="Issue filters">
       <div className="max-w-xs">
@@ -70,6 +74,7 @@ function Inventory({ projectId, page, blockerStatus, onBlockerStatus, onPage }: 
           <select name="blocker_status" value={blockerStatus} onChange={(event) => onBlockerStatus(event.target.value as BlockerStatusFilter)}>
             <option value="">All</option>
             <option value="none">None</option>
+            <option value="unblocked">Unblocked</option>
             <option value="blocked">Blocked</option>
           </select>
         </label>
@@ -80,13 +85,13 @@ function Inventory({ projectId, page, blockerStatus, onBlockerStatus, onPage }: 
       <p className={`notice mb-6 ${data.stale ? 'warn' : ''}`} role="status">{data.reason ?? 'Shared ready-issue metadata snapshot; controls independently recheck assignment, readiness and scope.'}
         <span className="block small mt-2">GitLab checked: <Timestamp value={data.gitlab_observed_at} /> · <Badge value={data.availability} /></span></p>
       {data.items.length === 0 ? <Empty>{data.availability === 'unavailable' ? 'No ready-issue snapshot is available. Held startup does not contact GitLab.' : 'No open assigned ready-for-agent issues on this page.'}</Empty>
-        : filteredItems.length === 0 ? <Empty>No ready issues on this page match blocker status: {blockerStatus === 'blocked' ? 'Blocked' : 'None'}.</Empty>
+        : filteredItems.length === 0 ? <Empty>No ready issues on this page match blocker status: {blockerStatus === 'blocked' ? 'Blocked' : blockerStatus === 'unblocked' ? 'Unblocked' : 'None'}.</Empty>
         : <div className="grid gap-5" aria-label="Ready issues">{filteredItems.map((issue) => <section className="card" key={`${issue.project_id}:${issue.issue_iid}`} aria-labelledby={`issue-${issue.issue_iid}-heading`}>
           <div className="card-heading"><h2 id={`issue-${issue.issue_iid}-heading`}>Issue #{issue.issue_iid} · <span>{issue.title}</span></h2><Badge value={issue.readiness} /></div>
           <div className="p-5"><dl className="facts lg:grid-cols-3">
             <div><dt>Assigned owner</dt><dd>#{issue.assigned_owner_id ?? 'unknown'}</dd></div>
             <div><dt>Readiness</dt><dd><Badge value={issue.readiness} /></dd></div>
-            <div><dt>Blocked by</dt><dd><BlockerInfo blockedBy={issue.blocked_by} /></dd></div>
+            <div><dt>Blocked by</dt><dd><BlockerInfo status={issue.blocker_status} blockedBy={issue.blocked_by} /></dd></div>
             <div><dt>Issue created</dt><dd><Timestamp value={issue.created_at} /></dd></div>
             <div><dt>Issue updated</dt><dd><Timestamp value={issue.updated_at} /></dd></div>
             <div><dt>Autofix work</dt><dd>{issue.job ? <><Link to={`/jobs/${issue.job.id}`}>Job #{issue.job.id}</Link> · <Badge value={issue.job.lifecycle} /><div className="small muted">Phase: <Badge value={issue.job.progress.phase} /> · outcome: <Badge value={issue.job.outcome} /></div></> : 'No recorded job'}</dd></div>
@@ -105,7 +110,7 @@ export default function Issues() {
   const projectId = sole ? sole.id : paramId
   const page = Number(params.get('page') ?? 1)
   const rawBlockerStatus = params.get('blocker_status') ?? ''
-  const validBlockerStatus = rawBlockerStatus === '' || rawBlockerStatus === 'none' || rawBlockerStatus === 'blocked'
+  const validBlockerStatus = rawBlockerStatus === '' || rawBlockerStatus === 'none' || rawBlockerStatus === 'unblocked' || rawBlockerStatus === 'blocked'
   const blockerStatus: BlockerStatusFilter = validBlockerStatus ? rawBlockerStatus : ''
   const invalid = [...params.keys()].some((key) => !['project_id', 'page', 'blocker_status'].includes(key) || params.getAll(key).length !== 1)
     || (!sole && params.has('project_id') && paramId === null) || !Number.isSafeInteger(page) || page < 1 || page > 100

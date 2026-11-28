@@ -10,20 +10,33 @@ import userEvent from '@testing-library/user-event'
 const snapshot: Schema<'ReadyIssuePage'> = {
   items: [{
     project_id: 123, issue_iid: 45, title: 'Ready parser issue', assigned_owner_id: 7, readiness: 'ready',
-    created_at: '2026-11-18T09:30:00Z', updated_at: '2026-11-20T00:00:00Z', blocked_by: [],
+    created_at: '2026-11-18T09:30:00Z', updated_at: '2026-11-20T00:00:00Z', blocker_status: 'none', blocked_by: [],
     web_url: 'https://gitlab.example.test/demo/project/-/issues/45',
     job: null, can_run: true, run_block_reason: null,
   }, {
+    project_id: 123, issue_iid: 77, title: 'Unblocked webhook issue', assigned_owner_id: 7, readiness: 'ready',
+    created_at: '2026-11-18T12:00:00Z', updated_at: '2026-11-20T00:30:00Z', blocker_status: 'unblocked',
+    blocked_by: [{
+      project_id: 123, issue_iid: 10, reference: '#10', title: 'Completed contract schema',
+      state: 'closed', web_url: 'https://gitlab.example.test/demo/project/-/issues/10',
+    }],
+    web_url: 'https://gitlab.example.test/demo/project/-/issues/77',
+    job: null, can_run: true, run_block_reason: null,
+  }, {
     project_id: 123, issue_iid: 91, title: 'Ready build issue', assigned_owner_id: 7, readiness: 'ready',
-    created_at: '2026-11-19T14:15:00Z', updated_at: '2026-11-20T01:00:00Z',
+    created_at: '2026-11-19T14:15:00Z', updated_at: '2026-11-20T01:00:00Z', blocker_status: 'blocked',
     blocked_by: [
       {
         project_id: 123, issue_iid: 12, reference: '#12', title: 'Closed schema prerequisite',
-        web_url: 'https://gitlab.example.test/demo/project/-/issues/12',
+        state: 'closed', web_url: 'https://gitlab.example.test/demo/project/-/issues/12',
+      },
+      {
+        project_id: 123, issue_iid: 15, reference: '#15', title: 'Open mention alerts',
+        state: 'opened', web_url: 'https://gitlab.example.test/demo/project/-/issues/15',
       },
       {
         project_id: null, issue_iid: 7, reference: 'platform/core#7', title: 'External contract',
-        web_url: null,
+        state: 'unknown', web_url: null,
       },
     ],
     web_url: 'https://gitlab.example.test/demo/project/-/issues/91',
@@ -49,13 +62,18 @@ describe('ready issues', () => {
     expect(screen.getByText('2026-11-18 09:30:00 UTC')).toBeInTheDocument()
     expect(screen.getByText('2026-11-19 14:15:00 UTC')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Issue #12' })).toHaveAttribute('href', 'https://gitlab.example.test/demo/project/-/issues/12')
+    expect(screen.getByRole('link', { name: 'Issue #15' })).toHaveAttribute('href', 'https://gitlab.example.test/demo/project/-/issues/15')
+    expect(screen.getByRole('link', { name: 'Issue #10' })).toHaveAttribute('href', 'https://gitlab.example.test/demo/project/-/issues/10')
+    expect(screen.getAllByText('Closed')).toHaveLength(2)
+    expect(screen.getByText('Open')).toBeInTheDocument()
+    expect(screen.getAllByText('Unblocked').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/Closed schema prerequisite/)).toBeInTheDocument()
     expect(screen.getByText('platform/core#7')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Queue fix: issue #45' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Open issue #45 in GitLab' })).toHaveAttribute('href', snapshot.items[0].web_url)
   })
 
-  it('filters issues by Blocker status (None and Blocked) based solely on blocked_by values', async () => {
+  it('filters issues by Blocker status (None, Unblocked, and Blocked)', async () => {
     const backend = createFixtureBackend({ authenticated: true })
     let fetches = 0
     const transport: typeof fetch = (input, init) => {
@@ -71,23 +89,33 @@ describe('ready issues', () => {
     </MemoryRouter>)
 
     expect(await screen.findByText('Ready parser issue')).toBeInTheDocument()
+    expect(screen.getByText('Unblocked webhook issue')).toBeInTheDocument()
     expect(screen.getByText('Ready build issue')).toBeInTheDocument()
     const filter = screen.getByLabelText('Blocker status')
     expect(filter).toHaveValue('')
-    expect(Array.from((filter as HTMLSelectElement).options).map((option) => option.text)).toEqual(['All', 'None', 'Blocked'])
+    expect(Array.from((filter as HTMLSelectElement).options).map((option) => option.text)).toEqual(['All', 'None', 'Unblocked', 'Blocked'])
 
     await user.selectOptions(filter, 'None')
     expect(filter).toHaveValue('none')
     expect(screen.getByText('Ready parser issue')).toBeInTheDocument()
+    expect(screen.queryByText('Unblocked webhook issue')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ready build issue')).not.toBeInTheDocument()
+
+    await user.selectOptions(filter, 'Unblocked')
+    expect(filter).toHaveValue('unblocked')
+    expect(screen.queryByText('Ready parser issue')).not.toBeInTheDocument()
+    expect(screen.getByText('Unblocked webhook issue')).toBeInTheDocument()
     expect(screen.queryByText('Ready build issue')).not.toBeInTheDocument()
 
     await user.selectOptions(filter, 'Blocked')
     expect(filter).toHaveValue('blocked')
     expect(screen.queryByText('Ready parser issue')).not.toBeInTheDocument()
+    expect(screen.queryByText('Unblocked webhook issue')).not.toBeInTheDocument()
     expect(screen.getByText('Ready build issue')).toBeInTheDocument()
 
     await user.selectOptions(filter, 'All')
     expect(screen.getByText('Ready parser issue')).toBeInTheDocument()
+    expect(screen.getByText('Unblocked webhook issue')).toBeInTheDocument()
     expect(screen.getByText('Ready build issue')).toBeInTheDocument()
     expect(fetches).toBe(1)
   })

@@ -170,9 +170,11 @@ export class MonitoringClient {
     if (!Array.isArray(result.items) || result.items.length > 10 || result.page !== page || result.page_size !== 10
         || typeof result.stale !== 'boolean' || !['available', 'cached', 'unavailable'].includes(result.availability)
         || result.items.some((item) => item.project_id !== projectId || !Number.isSafeInteger(item.issue_iid) || item.issue_iid < 1
-          || typeof item.title !== 'string' || typeof item.can_run !== 'boolean' || !Array.isArray(item.blocked_by)
+          || typeof item.title !== 'string' || typeof item.can_run !== 'boolean'
+          || !['none', 'unblocked', 'blocked'].includes(item.blocker_status) || !Array.isArray(item.blocked_by)
           || item.blocked_by.some((blocker) => (blocker.project_id !== null && (!Number.isSafeInteger(blocker.project_id) || blocker.project_id < 1))
             || !Number.isSafeInteger(blocker.issue_iid) || blocker.issue_iid < 1
+            || !['opened', 'closed', 'unknown'].includes(blocker.state)
             || typeof blocker.reference !== 'string' || typeof blocker.title !== 'string'))) {
       throw new ApiError(0, 'invalid_response', 'Ready issue response does not match the requested project/page.')
     }

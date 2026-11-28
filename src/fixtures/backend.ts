@@ -327,12 +327,13 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         const reason = automationState !== 'enabled' ? 'Automation is held.' : null
         const blockedBy: Schema<'IssueBlocker'>[] = iid === 91 ? [{
           project_id: projectId, issue_iid: 12, reference: '#12', title: 'Finalize search index schema',
-          web_url: `https://gitlab.example.test/demo/project/-/issues/12`,
+          state: 'opened', web_url: `https://gitlab.example.test/demo/project/-/issues/12`,
         }] : []
         return { project_id: projectId, issue_iid: iid, title: iid === 45 ? 'Ready parser issue' : 'Ready build issue',
           assigned_owner_id: 7, readiness: 'ready',
           created_at: iid === 45 ? '2026-11-18T09:30:00Z' : '2026-11-19T14:15:00Z',
           updated_at: '2026-11-20T00:00:00Z',
+          blocker_status: blockedBy.length === 0 ? 'none' : 'blocked',
           blocked_by: blockedBy,
           web_url: `https://gitlab.example.test/demo/project/-/issues/${iid}`, job, can_run: reason === null, run_block_reason: reason }
       })
