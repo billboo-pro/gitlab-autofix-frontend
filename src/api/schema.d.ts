@@ -609,6 +609,15 @@ export interface components {
             gitlab_observed_at: components["schemas"]["NullableTimestamp"];
             observed_at: components["schemas"]["UtcTimestamp"];
         };
+        /** @description Observed GitLab issue-link entry from the issue's blocked-by list (link_type is_blocked_by), regardless of whether the linked issue is currently open or closed. */
+        IssueBlocker: {
+            project_id: components["schemas"]["IntegerId"];
+            issue_iid: components["schemas"]["IntegerId"];
+            reference: string;
+            title: string;
+            /** Format: uri */
+            web_url: string | null;
+        };
         ReadyIssue: {
             project_id: components["schemas"]["IntegerId"];
             issue_iid: components["schemas"]["IntegerId"];
@@ -616,7 +625,9 @@ export interface components {
             assigned_owner_id: components["schemas"]["NullableId"];
             /** @enum {string} */
             readiness: "ready" | "not_ready" | "unknown";
+            created_at: components["schemas"]["NullableTimestamp"];
             updated_at: components["schemas"]["NullableTimestamp"];
+            blocked_by: components["schemas"]["IssueBlocker"][];
             /** Format: uri */
             web_url: string;
             job: components["schemas"]["JobSummary"] | null;
