@@ -26,10 +26,13 @@ function BlockerInfo({ blockedBy }: { blockedBy: Schema<'IssueBlocker'>[] }) {
   if (blockedBy.length === 0) return <Badge value="None" />
   return <>
     <Badge value="Blocked" tone="warn" />
-    <ul className="mt-2 mb-0 list-none p-0 small">{blockedBy.map((blocker) => <li key={`${blocker.project_id}:${blocker.issue_iid}`}>
-      {blocker.web_url ? <WebLink url={blocker.web_url}>{blocker.reference}</WebLink> : <code>{blocker.reference}</code>}
-      {blocker.title ? ` · ${blocker.title}` : ''}
-    </li>)}</ul>
+    <ul className="mt-2 mb-0 list-none p-0 small">{blockedBy.map((blocker) => {
+      const label = blocker.reference.startsWith('#') ? `Issue ${blocker.reference}` : blocker.reference
+      return <li key={`${blocker.project_id ?? blocker.reference}:${blocker.issue_iid}`}>
+        {blocker.web_url ? <WebLink url={blocker.web_url}>{label}</WebLink> : <code>{label}</code>}
+        {blocker.title ? ` · ${blocker.title}` : ''}
+      </li>
+    })}</ul>
   </>
 }
 

@@ -609,9 +609,9 @@ export interface components {
             gitlab_observed_at: components["schemas"]["NullableTimestamp"];
             observed_at: components["schemas"]["UtcTimestamp"];
         };
-        /** @description Observed GitLab issue-link entry from the issue's blocked-by list (link_type is_blocked_by), regardless of whether the linked issue is currently open or closed. */
+        /** @description Observed blocker entry from the issue's blocked-by section/links, regardless of whether the referenced issue is currently open or closed. */
         IssueBlocker: {
-            project_id: components["schemas"]["IntegerId"];
+            project_id: components["schemas"]["NullableId"];
             issue_iid: components["schemas"]["IntegerId"];
             reference: string;
             title: string;

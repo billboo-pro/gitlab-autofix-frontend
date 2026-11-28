@@ -22,7 +22,7 @@ const snapshot: Schema<'ReadyIssuePage'> = {
         web_url: 'https://gitlab.example.test/demo/project/-/issues/12',
       },
       {
-        project_id: 999, issue_iid: 7, reference: 'platform/core#7', title: 'External contract',
+        project_id: null, issue_iid: 7, reference: 'platform/core#7', title: 'External contract',
         web_url: null,
       },
     ],
@@ -48,7 +48,7 @@ describe('ready issues', () => {
     expect(screen.getAllByText('#7')[0]).toBeInTheDocument()
     expect(screen.getByText('2026-11-18 09:30:00 UTC')).toBeInTheDocument()
     expect(screen.getByText('2026-11-19 14:15:00 UTC')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '#12' })).toHaveAttribute('href', 'https://gitlab.example.test/demo/project/-/issues/12')
+    expect(screen.getByRole('link', { name: 'Issue #12' })).toHaveAttribute('href', 'https://gitlab.example.test/demo/project/-/issues/12')
     expect(screen.getByText(/Closed schema prerequisite/)).toBeInTheDocument()
     expect(screen.getByText('platform/core#7')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Queue fix: issue #45' })).toBeEnabled()
