@@ -11,7 +11,7 @@ function meaning(lifecycle: Lifecycle, outcome: Outcome, phase: string | null = 
 
 describe('observed lifecycle meaning', () => {
   it('maps backend observations to the required plain-language meanings', () => {
-    expect(meaning('queued', null)).toBe('Waiting for the single worker')
+    expect(meaning('queued', null)).toBe('Waiting for an available worker')
     expect(meaning('running', null, 'worker_checks')).toBe('Running · observed phase: worker_checks')
     expect(meaning('running', null)).toBe('Running')
     expect(meaning('finished', 'published')).toBe(

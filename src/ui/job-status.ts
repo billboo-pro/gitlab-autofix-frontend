@@ -11,7 +11,7 @@ export function lifecycleMeaning(job: {
   phase: string | null
   externalReviewPending?: boolean
 }): string | null {
-  if (job.lifecycle === 'queued') return 'Waiting for the single worker'
+  if (job.lifecycle === 'queued') return 'Waiting for an available worker'
   if (job.lifecycle === 'running') {
     return job.phase ? `Running · observed phase: ${job.phase}` : 'Running'
   }

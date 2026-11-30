@@ -53,7 +53,7 @@ describe('phone job-summary seam', () => {
     expect(queued.getByText(/demo\/project.*#91/)).toBeInTheDocument()
     expect(queued.getByText('queued')).toBeInTheDocument()
     expect(queued.getByText('Not terminal')).toBeInTheDocument()
-    expect(queued.getByText('Waiting for the single worker')).toBeInTheDocument()
+    expect(queued.getByText('Waiting for an available worker')).toBeInTheDocument()
     const blocked = within(within(history).getByRole('listitem', { name: 'Job #9' }))
     expect(blocked.getByText('needs human')).toBeInTheDocument()
     expect(blocked.getByText('Unseen · review required')).toBeInTheDocument()
