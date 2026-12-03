@@ -71,7 +71,7 @@ export default function MergeRequests() {
     || (!sole && params.has('project_id') && paramId === null) || !Number.isSafeInteger(page) || page < 1 || page > 100
   return <>
     <div className="page-heading"><div><p className="eyebrow">FAILED-MR PIPELINE REPAIR</p><h1>Owned merge requests</h1><p className="muted">Open MRs authored by the configured Automation Owner. Job progress, publication and CI status are separate observations.</p></div></div>
-    {sole ? <BanterProject /> : <SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => setParams({ project_id: value })} />}
+    {sole ? <BanterProject /> : <><SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => setParams({ project_id: value })} />{projectId !== null && <BanterProject projectId={projectId} />}</>}
     {invalid ? <p className="notice danger">Choose a configured project and MR page from 1 to 100.</p> : projectId === null ? <Empty>Select a project to view its owned MRs.</Empty>
       : <Inventory key={`${projectId}:${page}`} projectId={projectId} page={page} onPage={(next) => setParams({ project_id: String(projectId), page: String(next) })} />}
   </>

@@ -196,4 +196,34 @@ describe('ready issues', () => {
     expect(screen.queryByLabelText('Project')).not.toBeInTheDocument()
     expect(await screen.findByText('Ready parser issue')).toBeInTheDocument()
   })
+
+  it('shows a pruned per-project selector and label when two projects are configured', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const projects: Schema<'ProjectList'> = {
+      items: [
+        { id: 123, path: 'devops/scripts/banter', web_url: 'https://gitlab.example.test/devops/scripts/banter' },
+        { id: 7971, path: 'devops/scripts/radar', web_url: 'https://gitlab.example.test/devops/scripts/radar' },
+      ],
+      observed_at: '2026-11-20T00:00:00Z',
+    }
+    const radar: Schema<'ReadyIssuePage'> = {
+      ...snapshot,
+      items: [{
+        ...snapshot.items[0], project_id: 7971, issue_iid: 313, title: 'Radar cleanup',
+        web_url: 'https://gitlab.example.test/devops/scripts/radar/-/issues/313',
+      }],
+    }
+    const transport: typeof fetch = (input, init) => {
+      const url = String(input)
+      if (url === '/api/v1/projects') return Promise.resolve(Response.json(projects))
+      if (url.startsWith('/api/v1/projects/7971/ready-issues?')) return Promise.resolve(Response.json(radar))
+      return backend.fetch(input, init)
+    }
+    render(<MemoryRouter initialEntries={['/issues?project_id=7971']}><App client={new MonitoringClient(transport)} mode="fixtures" /></MemoryRouter>)
+
+    expect(await screen.findByText('Radar cleanup')).toBeInTheDocument()
+    expect(screen.getByLabelText('Project')).toBeInTheDocument()
+    expect(screen.getByText('devops/scripts/radar')).toBeInTheDocument()
+    expect(screen.queryByText(/Banter project/)).not.toBeInTheDocument()
+  })
 })

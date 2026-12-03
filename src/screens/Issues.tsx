@@ -129,7 +129,7 @@ export default function Issues() {
   }
   return <>
     <div className="page-heading"><div><p className="eyebrow">MANUAL ISSUE FIXING</p><h1>Ready issues</h1><p className="muted">Open issues assigned to the configured Automation Owner and labelled ready-for-agent. Queue fix admits one operator-confirmed job; job progress, publication and CI status are separate observations.</p></div></div>
-    {sole ? <BanterProject /> : <SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => updateParams({ project_id: value, page: '' })} />}
+    {sole ? <BanterProject /> : <><SelectProject key={params.get('project_id') ?? ''} value={params.get('project_id') ?? ''} onSelect={(value) => updateParams({ project_id: value, page: '' })} />{projectId !== null && <BanterProject projectId={projectId} />}</>}
     {invalid ? <p className="notice danger">Choose a configured project, issue page from 1 to 100 and supported blocker status.</p> : projectId === null ? <Empty>Select a project to view its ready issues.</Empty>
       : <Inventory key={`${projectId}:${page}`} projectId={projectId} page={page} blockerStatus={blockerStatus}
           onBlockerStatus={(status) => updateParams({ blocker_status: status })}
