@@ -50,4 +50,37 @@ describe('independent job evidence', () => {
     expect(screen.getByText('Pending — re-run reviewer on delivered head')).toBeInTheDocument()
     expect(screen.queryByText('Done — Required Checks passed and worker publication verified')).not.toBeInTheDocument()
   })
+
+  it('displays observed LLM usage and spend without treating missing pricing as $0.00', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const baseDetail: Schema<'JobDetail'> = await (await backend.fetch('/api/v1/jobs/7')).json()
+    const withUsage: Schema<'JobDetail'> = {
+      ...baseDetail,
+      job: {
+        ...baseDetail.job,
+        usage: {
+          steps_used: 66,
+          tokens_input: 12000,
+          tokens_output: 18000,
+          tokens_reasoning: 5000,
+          tokens_cache_read: 4200000,
+          tokens_cache_write: 250000,
+          peak_step_input_tokens: 203238,
+          estimated_cost_usd: 3.1577,
+          cost_status: 'observed',
+          model: 'litellm/tencent-kimi-k3.1-pro',
+          duration_seconds: 1420.5,
+        },
+      },
+    }
+    const transport: typeof fetch = (input, init) => String(input) === '/api/v1/jobs/7'
+      ? Promise.resolve(Response.json(withUsage)) : backend.fetch(input, init)
+    render(<MemoryRouter initialEntries={['/jobs/7']}><App client={new MonitoringClient(transport)} mode="fixtures" /></MemoryRouter>)
+
+    const usageRegion = await screen.findByRole('region', { name: 'Observed LLM usage & spend' })
+    expect(within(usageRegion).getByText('$3.16')).toBeInTheDocument()
+    expect(within(usageRegion).getByText('66')).toBeInTheDocument()
+    expect(within(usageRegion).getByText('23m 41s')).toBeInTheDocument()
+    expect(within(usageRegion).getByText('litellm/tencent-kimi-k3.1-pro')).toBeInTheDocument()
+  })
 })

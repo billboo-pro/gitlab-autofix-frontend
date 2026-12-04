@@ -7,6 +7,14 @@ import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
 import { useMediaQuery } from './viewport'
 
+function UsageLine({ usage }: { usage: Schema<'UsageSummary'> | null | undefined }) {
+  if (!usage) return null
+  const cost = usage.cost_status === 'observed' && usage.estimated_cost_usd !== null
+    ? `$${usage.estimated_cost_usd.toFixed(usage.estimated_cost_usd < 0.01 ? 4 : 2)}`
+    : 'Cost unavailable'
+  return <div className="small muted">{cost} · {usage.steps_used} steps</div>
+}
+
 function JobMeaning({ job }: { job: Schema<'JobSummary'> }) {
   const meaning = lifecycleMeaning({
     lifecycle: job.lifecycle,
@@ -44,6 +52,7 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
         {job.resource && ` · ${job.resource.resource_type === 'issue' ? '#' : '!'}${job.resource.resource_iid}`}</p>
       <div className="small muted">Observed phase: <Badge value={job.progress.phase} />{job.cancel_requested && <p>Cancellation requested</p>}</div>
       <JobMeaning job={job} />
+      <UsageLine usage={job.usage} />
       <p className="small muted">Queued / created (UTC): <Timestamp value={job.created_at} /><br />Last output: <Timestamp value={job.progress.last_output_at} /></p>
       {seenAction(job)}
     </li>)}
@@ -59,7 +68,7 @@ export default function JobsTable({ jobs, caption, acknowledge = false, stale = 
             {job.resource && ` · ${job.resource.resource_type === 'issue' ? '#' : '!'}${job.resource.resource_iid}`}</div>
         </td>
         <td><Badge value={job.lifecycle} />{job.cancel_requested && <div className="small muted">Cancellation requested</div>}<JobMeaning job={job} /></td>
-        <td>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'needs_human' || job.outcome === 'canceled' ? 'warn' : undefined} /> : <span className="muted">Not terminal</span>}</td>
+        <td>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'needs_human' || job.outcome === 'canceled' ? 'warn' : undefined} /> : <span className="muted">Not terminal</span>}<UsageLine usage={job.usage} /></td>
         <td><Badge value={job.progress.phase} /><div className="small muted">Last output: <Timestamp value={job.progress.last_output_at} /></div></td>
         <td>{job.attention.requires_human_review === true
           ? <span className="text-warning">{job.attention.acknowledged ? 'Seen · review still required' : 'Unseen · review required'}</span>

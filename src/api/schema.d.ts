@@ -698,6 +698,21 @@ export interface components {
             acknowledged: boolean;
             acknowledged_at: components["schemas"]["NullableTimestamp"];
         };
+        /** @description Observed OpenCode token and spend telemetry aggregated from step_finish events. Absent pricing or missing step usage reports cost_status='missing' with estimated_cost_usd=null rather than $0.00. */
+        UsageSummary: {
+            steps_used: number;
+            tokens_input: number;
+            tokens_output: number;
+            tokens_reasoning: number;
+            tokens_cache_read: number;
+            tokens_cache_write: number;
+            peak_step_input_tokens: number;
+            estimated_cost_usd: number | null;
+            /** @enum {string} */
+            cost_status: "observed" | "missing";
+            model: string | null;
+            duration_seconds: number | null;
+        };
         JobSummary: {
             id: components["schemas"]["IntegerId"];
             project_id: components["schemas"]["NullableId"];
@@ -723,6 +738,8 @@ export interface components {
             can_cancel: boolean;
             /** @description True when worker delivery is verified for a review-gate remediation and external re-review is still required. */
             external_review_pending?: boolean;
+            /** @description Observed OpenCode token and spend telemetry when an agent run executed; null for legacy, queued, dry-run or pre-agent jobs. */
+            usage?: components["schemas"]["UsageSummary"] | null;
         };
         JobPage: {
             items: components["schemas"]["JobSummary"][];

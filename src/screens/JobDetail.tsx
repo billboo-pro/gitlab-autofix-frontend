@@ -16,6 +16,21 @@ function NarrativeList({ values }: { values: string[] }) {
     : <p className="muted">Not recorded.</p>
 }
 
+function formatUsd(usage: Schema<'UsageSummary'>): string {
+  if (usage.cost_status !== 'observed' || usage.estimated_cost_usd === null) {
+    return 'Cost unavailable (missing pricing/usage)'
+  }
+  return `$${usage.estimated_cost_usd.toFixed(usage.estimated_cost_usd < 0.01 ? 4 : 2)}`
+}
+
+function formatDuration(seconds: number | null): string {
+  if (seconds === null) return 'Not recorded'
+  if (seconds < 60) return `${seconds.toFixed(1)}s`
+  const mins = Math.floor(seconds / 60)
+  const rem = Math.round(seconds % 60)
+  return `${mins}m ${rem}s`
+}
+
 function ResourceLabel({ resource }: { resource: Schema<'Resource'> | null }) {
   return resource ? <span>Project #{resource.project_id} · {resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}{resource.resource_iid}</span>
     : <span className="muted">Requested resource not recorded</span>
@@ -69,6 +84,18 @@ function JobView({ id }: { id: number }) {
           <p className="small muted mt-4 mb-0">Only the current/last directly observed phase is supplied, not a phase timeline, completion percentage, thought stream or hung verdict.</p>
         </div></section>
       </div>
+      {job.usage && <section className="card mb-6" aria-labelledby="usage-heading">
+        <div className="card-heading"><h2 id="usage-heading">Observed LLM usage &amp; spend</h2><Badge value={job.usage.cost_status} tone={job.usage.cost_status === 'observed' ? 'good' : 'warn'} /></div>
+        <dl className="facts p-5 lg:grid-cols-3">
+          <div><dt>Estimated spend</dt><dd>{formatUsd(job.usage)}</dd></div>
+          <div><dt>Steps used</dt><dd>{job.usage.steps_used.toLocaleString()}</dd></div>
+          <div><dt>Agent duration</dt><dd>{formatDuration(job.usage.duration_seconds)}</dd></div>
+          <div><dt>Model</dt><dd><code>{job.usage.model ?? 'Not recorded'}</code></dd></div>
+          <div><dt>Peak step input context</dt><dd>{job.usage.peak_step_input_tokens.toLocaleString()} tokens</dd></div>
+          <div><dt>Tokens (in / out / reasoning)</dt><dd>{job.usage.tokens_input.toLocaleString()} / {job.usage.tokens_output.toLocaleString()} / {job.usage.tokens_reasoning.toLocaleString()}</dd></div>
+          <div><dt>Prompt cache (read / write)</dt><dd>{job.usage.tokens_cache_read.toLocaleString()} / {job.usage.tokens_cache_write.toLocaleString()}</dd></div>
+        </dl>
+      </section>}
       <section className="card mb-6" aria-labelledby="target-heading"><div className="card-heading"><h2 id="target-heading">Requested resource &amp; execution target</h2></div><div className="p-5">
         <dl className="facts lg:grid-cols-3">
           <div><dt>Originally requested / triggered resource</dt><dd><ResourceLabel resource={job.resource} /></dd></div>
