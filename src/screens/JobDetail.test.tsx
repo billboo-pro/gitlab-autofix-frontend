@@ -83,4 +83,18 @@ describe('independent job evidence', () => {
     expect(within(usageRegion).getByText('23m 41s')).toBeInTheDocument()
     expect(within(usageRegion).getByText('litellm/tencent-kimi-k3.1-pro')).toBeInTheDocument()
   })
+
+  it('shows the $0 LLM replay control only when can_replay is true', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const baseDetail: Schema<'JobDetail'> = await (await backend.fetch('/api/v1/jobs/7')).json()
+    const replayable: Schema<'JobDetail'> = {
+      ...baseDetail,
+      job: { ...baseDetail.job, outcome: 'needs_human', can_replay: true },
+    }
+    const transport: typeof fetch = (input, init) => String(input) === '/api/v1/jobs/7'
+      ? Promise.resolve(Response.json(replayable)) : backend.fetch(input, init)
+    render(<MemoryRouter initialEntries={['/jobs/7']}><App client={new MonitoringClient(transport)} mode="fixtures" /></MemoryRouter>)
+
+    expect(await screen.findByRole('button', { name: 'Replay candidate ($0 LLM)' })).toBeInTheDocument()
+  })
 })

@@ -247,6 +247,7 @@ export class MonitoringClient {
       body: { runtime_id: opaquePath(spec.runtimeId), epoch: spec.epoch, enabled: spec.enabled }, key })
     if (spec.kind === 'start') return this.request('/jobs', { method: 'POST', body: spec.resource, key })
     if (spec.kind === 'reset_budget') return this.request(`/projects/${idPath(spec.projectId)}/merge-requests/${idPath(spec.mrId)}/attempt-budget/reset`, { method: 'POST', body: {}, key })
+    if (spec.kind === 'replay_candidate') return this.request(`/jobs/${idPath(spec.jobId)}/replay-candidate`, { method: 'POST', body: {}, key })
     return this.request(`/jobs/${idPath(spec.jobId)}/${spec.kind === 'cancel' ? 'cancel' : 'acknowledgment'}`, {
       method: spec.kind === 'cancel' ? 'POST' : 'PUT', body: {}, key,
     })

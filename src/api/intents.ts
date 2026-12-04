@@ -4,7 +4,7 @@ import { idPath, isOpaqueId } from './identifiers'
 
 export type ControlSpec =
   | { readonly kind: 'start'; readonly resource: Readonly<Schema<'StartInput'>> }
-  | { readonly kind: 'cancel' | 'acknowledge'; readonly jobId: number }
+  | { readonly kind: 'cancel' | 'acknowledge' | 'replay_candidate'; readonly jobId: number }
   | { readonly kind: 'reset_budget'; readonly projectId: number; readonly mrId: number }
   | { readonly kind: 'hold'; readonly runtimeId: string }
   | { readonly kind: 'pipeline_switch'; readonly runtimeId: string; readonly epoch: number; readonly enabled: boolean }

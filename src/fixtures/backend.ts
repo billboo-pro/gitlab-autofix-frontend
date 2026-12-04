@@ -86,11 +86,15 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
 
   function control(path: string, method: string, headers: Headers, body: unknown): Response | null {
     const cancel = path.match(/^\/jobs\/(\d+)\/cancel$/)
+    const replayCandidate = path.match(/^\/jobs\/(\d+)\/replay-candidate$/)
     const acknowledge = path.match(/^\/jobs\/(\d+)\/acknowledgment$/)
     const reset = path.match(/^\/projects\/(\d+)\/merge-requests\/(\d+)\/attempt-budget\/reset$/)
     const kind: Schema<'ActionKind'> | null = path === '/automation/pipeline-switch' && method === 'POST' ? 'pipeline_switch'
       : path === '/automation/hold' && method === 'POST' ? 'hold' : path === '/jobs' && method === 'POST' ? 'start'
-      : cancel && method === 'POST' ? 'cancel' : acknowledge && method === 'PUT' ? 'acknowledge' : reset && method === 'POST' ? 'reset_budget' : null
+      : cancel && method === 'POST' ? 'cancel'
+      : replayCandidate && method === 'POST' ? 'replay_candidate'
+      : acknowledge && method === 'PUT' ? 'acknowledge'
+      : reset && method === 'POST' ? 'reset_budget' : null
     if (!kind) return null
     const key = headers.get('Idempotency-Key')
     if (!key || !/^[!-~]{1,128}$/.test(key)) return fixtureError(422, 'idempotency_key_required', 'A valid Idempotency-Key is required.')
@@ -104,7 +108,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       return Response.json({ ...original.receipt, replayed: true, observed_at: now() }, { status: original.status, headers: { 'Cache-Control': 'no-store' } })
     }
     let resource: Schema<'Resource'> | null = null
-    let jobId: number | null = cancel || acknowledge ? Number((cancel ?? acknowledge)![1]) : null
+    let jobId: number | null = cancel || replayCandidate || acknowledge ? Number((cancel ?? replayCandidate ?? acknowledge)![1]) : null
     if (kind === 'start' && input && Number.isSafeInteger(input.project_id) && Number.isSafeInteger(input.resource_iid)
         && Number(input.project_id) > 0 && Number(input.resource_iid) > 0 && ['issue', 'merge_request'].includes(String(input.resource_type))) {
       resource = { project_id: Number(input.project_id), resource_type: input.resource_type as Schema<'Resource'>['resource_type'], resource_iid: Number(input.resource_iid) }
@@ -194,6 +198,20 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     }
     const detail = jobId ? details.get(jobId) : null
     if (!detail) return refuse(404, 'not_found', 'The requested job is unknown.')
+    if (kind === 'replay_candidate') {
+      if (detail.job.lifecycle !== 'finished' || !detail.job.can_replay) {
+        return refuse(409, 'replay_unavailable', 'No clean preserved candidate commit is available for replay.')
+      }
+      const newId = Math.max(...details.keys()) + 1
+      const queued = structuredClone(detail)
+      queued.job = { ...queued.job, id: newId, created_at: now(), started_at: null, finished_at: null,
+        lifecycle: 'queued', outcome: null, cancel_requested: false, can_cancel: true, can_replay: false,
+        attention: { requires_human_review: null, acknowledged: false, acknowledged_at: null } }
+      details.set(newId, queued)
+      return finish('applied', { ...base, effect: 'queued', job_id: newId,
+        message: `Preserved candidate replay from job #${detail.job.id} queued (worker checks & delivery only; $0 LLM cost).`,
+        applied_at: now() }, 202)
+    }
     if (kind === 'cancel') {
       if (!['queued', 'running'].includes(detail.job.lifecycle)) return refuse(409, 'invalid_transition', 'New cancellation requires queued or running work.', [detail.job.id])
       detail.job.cancel_requested = true

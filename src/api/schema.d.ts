@@ -278,6 +278,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/replay-candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Local Automation Job ID, not a GitLab CI job ID */
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue $0 LLM verification and publication of a preserved candidate commit
+         * @description Replays a clean preserved commit from a finished needs_human or canceled job without invoking the LLM. The worker copies the commit into a fresh owned workspace, rechecks authority and Required Checks independently, and delivers via PublicationVerifier. Already-published, dirty, missing or busy targets return 409.
+         */
+        post: operations["replay_candidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/acknowledgment": {
         parameters: {
             query?: never;
@@ -515,7 +538,7 @@ export interface components {
          */
         ExecutionOutcome: "published" | "reported" | "needs_human" | "not_a_code_issue" | "skipped" | "canceled" | "dry_run" | "unknown";
         /** @enum {string} */
-        ActionKind: "start" | "cancel" | "reset_budget" | "acknowledge" | "hold" | "pipeline_switch" | "unknown";
+        ActionKind: "start" | "cancel" | "replay_candidate" | "reset_budget" | "acknowledge" | "hold" | "pipeline_switch" | "unknown";
         /** @enum {string} */
         ActionState: "pending" | "applied" | "no_op" | "rejected" | "interrupted" | "unknown";
         /** @description Stable machine reason; clients must tolerate unrecognized codes. Operational access uses authentication_required (401) for revoked/disabled/wrong-audience sessions. Principal-owned control conflicts use idempotency_actor_conflict or idempotency_owner_unavailable (409); untrusted private ingress uses ingress_not_allowed (403). These are not an exhaustive enum. */
@@ -540,6 +563,8 @@ export interface components {
             /** @enum {string} */
             resource_type: "issue" | "merge_request";
             resource_iid: components["schemas"]["IntegerId"];
+            /** @description Optional preserved needs_human/canceled job ID for the same resource to seed a bounded 60-step follow-up run. */
+            resume_from_job_id?: components["schemas"]["IntegerId"];
         };
         LoginInput: {
             username: string;
@@ -736,6 +761,8 @@ export interface components {
             cancel_requested: boolean;
             /** @description Observed affordance only; the command rechecks transitions atomically */
             can_cancel: boolean;
+            /** @description Observed affordance only when a clean preserved candidate commit is present for $0 LLM replay; the command rechecks atomically. */
+            can_replay?: boolean;
             /** @description True when worker delivery is verified for a review-gate remediation and external re-review is still required. */
             external_review_pending?: boolean;
             /** @description Observed OpenCode token and spend telemetry when an agent run executed; null for legacy, queued, dry-run or pre-agent jobs. */
@@ -1611,6 +1638,30 @@ export interface operations {
         requestBody: components["requestBodies"]["Empty"];
         responses: {
             202: components["responses"]["ControlAccepted"];
+            409: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replay_candidate: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description New opaque key per operator intent; reuse only for the same verified principal and matching operation/subject/input. Keys are globally reserved and principal-owned. Another principal receives 409 idempotency_actor_conflict; unattributable legacy ownership receives 409 idempotency_owner_unavailable. Both refuse without another effect. Committed bindings remain durable across retention/relogin and replays never reselect pipelines. Never use a password or session token as a key.
+                 * @example cc3d40b7-e386-446d-a6ee-32eb3f3b1869
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Local Automation Job ID, not a GitLab CI job ID */
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["Empty"];
+        responses: {
+            202: components["responses"]["ControlAccepted"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
