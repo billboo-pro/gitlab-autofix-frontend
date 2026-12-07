@@ -33,6 +33,7 @@ describe('owned merge requests', () => {
     expect(screen.getByText('fix/parser')).toBeInTheDocument()
     expect(screen.getByText('main')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Queue fix: MR !72' })).toBeEnabled()
+    expect(screen.queryByLabelText(/Target branch/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open MR !72 in GitLab' })).toHaveAttribute('href', snapshot.items[0].web_url)
   })
 
@@ -68,14 +69,18 @@ describe('owned merge requests', () => {
     expect(screen.getByRole('option', { name: 'Merge request' })).toBeInTheDocument()
     expect(screen.getByText(/Issues and MRs/)).toBeInTheDocument()
 
+    expect(within(form).queryByLabelText('Target branch for manual start')).not.toBeInTheDocument()
     await user.selectOptions(within(form).getByLabelText('Project'), '123')
     await user.selectOptions(within(form).getByLabelText('Resource type'), 'issue')
+    const branchSelect = within(form).getByLabelText('Target branch for manual start')
+    expect(branchSelect).toHaveValue('main')
+    await user.selectOptions(branchSelect, 'staging')
     await user.type(within(form).getByLabelText('Resource number (IID)'), '45')
     await user.click(screen.getByRole('button', { name: 'Review start' }))
     await user.click(screen.getByRole('button', { name: 'Queue work' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
-    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro' } }])
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro', target_branch: 'staging' } }])
   })
 
   it('confirms a fresh MR retry and sends only its requested resource without resetting budget', async () => {

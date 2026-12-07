@@ -121,6 +121,8 @@
   .fixing-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
   .model-select { position: relative; width: min(100%, 30rem); min-width: 0; }
   .model-select input { width: 100%; }
+  .target-branch-select { width: min(100%, 11rem); min-width: 0; }
+  .target-branch-select select { width: 100%; }
   .model-options { position: absolute; z-index: 30; left: 0; right: 0; margin: 0.25rem 0 0; padding: 0.25rem;
     list-style: none; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border);
     border-radius: 0.5rem; background: var(--surface); box-shadow: 0 8px 24px #0002; }

@@ -140,8 +140,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         : 'This key is reserved for another principal. No additional effect was accepted.', [], false)
     if (!input || (kind === 'pipeline_switch' ? Object.keys(input).sort().join(',') !== 'enabled,epoch,runtime_id' || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.epoch) || Number(input.epoch) < 0
       : kind === 'set_default_model' ? Object.keys(input).sort().join(',') !== 'model,revision' || typeof input.model !== 'string' || !Number.isSafeInteger(input.revision) || Number(input.revision) < 0
-      : kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).some((key) => !['project_id', 'resource_iid', 'resource_type', 'model', 'resume_from_job_id'].includes(key)) : Object.keys(input).length > 0)) {
-      return refuse(422, 'invalid_control_input', kind === 'start' ? 'Start accepts resource identifiers and an optional fixing model.' : 'This control requires an empty JSON object.')
+      : kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).some((key) => !['project_id', 'resource_iid', 'resource_type', 'model', 'target_branch', 'resume_from_job_id'].includes(key)) : Object.keys(input).length > 0)) {
+      return refuse(422, 'invalid_control_input', kind === 'start' ? 'Start accepts resource identifiers, an optional fixing model, and an optional issue target branch.' : 'This control requires an empty JSON object.')
     }
     if (kind === 'set_default_model') {
       if (input.revision !== modelSettings.revision) return refuse(409, 'settings_revision_conflict', 'The shared default changed; reload Settings before saving.')
@@ -191,6 +191,14 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     if (automationState !== 'enabled') return refuse(409, 'automation_held', 'Automation Hold refuses this control; owner-local scoped maintenance is separate.')
     if (kind === 'start' && !pipelineEnabled) return refuse(409, 'pipeline_automation_off', 'Pipeline automation is Off; no manual work was started.')
     if (kind === 'start' && resource) {
+      if (input.target_branch !== undefined) {
+        if (resource.resource_type !== 'issue' || !['main', 'staging'].includes(String(input.target_branch))) {
+          return refuse(422, 'invalid_control_input', 'Target branch selection accepts only main or staging for issues.')
+        }
+        if (input.resume_from_job_id !== undefined) {
+          return refuse(422, 'invalid_control_input', 'Continuations inherit their original target branch.')
+        }
+      }
       if (input.resume_from_job_id !== undefined && input.model !== undefined) return refuse(409, 'job_model_locked', 'Continuations inherit their original fixing model.')
       if (input.resume_from_job_id !== undefined) return refuse(409, 'resume_unavailable', 'No preserved continuation candidate is supplied by this fixture.')
       const model = input.model ?? modelSettings.default_model
@@ -212,7 +220,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
         attention: { requires_human_review: null, acknowledged: false, acknowledged_at: null }, cancel_requested: false, can_cancel: true,
         trigger: { origin: 'manual', kind: resource.resource_type === 'issue' ? 'issue' : 'pipeline', action_id: id, receipt_id: null,
           pipeline_id: resource.resource_type === 'merge_request' ? 88 : null, pipeline_status: resource.resource_type === 'merge_request' ? resource.resource_iid === 72 ? 'failed' : 'success' : null,
-          pipeline_sha: resource.resource_type === 'merge_request' ? '1111111111111111111111111111111111111111' : null, branch: null } }
+          pipeline_sha: resource.resource_type === 'merge_request' ? '1111111111111111111111111111111111111111' : null, branch: null,
+          ...(resource.resource_type === 'issue' && typeof input.target_branch === 'string' ? { target_branch: input.target_branch as Schema<'TargetBranch'> } : {}) } }
       queued.execution_target = null
       details.set(jobId, queued)
       return finish('applied', { ...base, effect: 'queued', job_id: jobId, message: 'Work queued; execution admission remains pending.', applied_at: now() }, 202)

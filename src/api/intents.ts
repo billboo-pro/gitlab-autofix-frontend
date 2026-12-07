@@ -21,13 +21,19 @@ export function newControlIntent(spec: ControlSpec, principalId: string, key: st
     idPath(spec.resource.resource_iid)
     if (!['issue', 'merge_request'].includes(spec.resource.resource_type)) throw new ApiError(0, 'invalid_intent', 'Choose an issue or merge request.')
     if (spec.resource.model !== undefined && !isModelReference(spec.resource.model)) throw new ApiError(0, 'invalid_intent', 'Choose a cataloged LiteLLM fixing model.')
+    if (spec.resource.target_branch !== undefined) {
+      if (spec.resource.resource_type !== 'issue') throw new ApiError(0, 'invalid_intent', 'Target branch selection is only supported for issues.')
+      if (!['main', 'staging'].includes(spec.resource.target_branch)) throw new ApiError(0, 'invalid_intent', 'Choose a supported target branch: main or staging.')
+    }
     if (spec.resource.resume_from_job_id !== undefined) {
       idPath(spec.resource.resume_from_job_id)
       if (spec.resource.model !== undefined) throw new ApiError(0, 'invalid_intent', 'Continuations inherit their original model; no override is allowed.')
+      if (spec.resource.target_branch !== undefined) throw new ApiError(0, 'invalid_intent', 'Continuations inherit their original target branch; no override is allowed.')
     }
     frozen = Object.freeze({ kind: 'start', resource: Object.freeze({
       project_id: spec.resource.project_id, resource_type: spec.resource.resource_type, resource_iid: spec.resource.resource_iid,
       ...(spec.resource.model === undefined ? {} : { model: spec.resource.model }),
+      ...(spec.resource.target_branch === undefined ? {} : { target_branch: spec.resource.target_branch }),
       ...(spec.resource.resume_from_job_id === undefined ? {} : { resume_from_job_id: spec.resource.resume_from_job_id }),
     }) })
   } else if (spec.kind === 'set_default_model') {
@@ -57,6 +63,6 @@ export function intentTarget(spec: ControlSpec): string {
   if (spec.kind === 'set_default_model') return `Default fixing model → ${spec.model} · revision ${spec.revision}`
   if (spec.kind === 'pipeline_switch') return `Runtime ${spec.runtimeId} · pipeline Autofix ${spec.enabled ? 'On' : 'Off'} · epoch ${spec.epoch}`
   if (spec.kind === 'hold') return `Runtime ${spec.runtimeId} · Automation Hold`
-  return spec.kind === 'start' ? `Project #${spec.resource.project_id} · ${spec.resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}${spec.resource.resource_iid}`
+  return spec.kind === 'start' ? `Project #${spec.resource.project_id} · ${spec.resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}${spec.resource.resource_iid}${spec.resource.target_branch ? ` → ${spec.resource.target_branch}` : ''}`
     : spec.kind === 'reset_budget' ? `Project #${spec.projectId} · MR !${spec.mrId}` : `Job #${spec.jobId}`
 }

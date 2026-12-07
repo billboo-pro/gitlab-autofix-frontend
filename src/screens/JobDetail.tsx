@@ -111,6 +111,7 @@ function JobView({ id }: { id: number }) {
           <div><dt>Trigger pipeline / status</dt><dd>{job.trigger.pipeline_id ?? 'Not recorded'} / {job.trigger.pipeline_status ?? 'Not recorded'}</dd></div>
           <div><dt>Trigger pipeline revision</dt><dd><code>{job.trigger.pipeline_sha ?? 'Not recorded'}</code></dd></div>
           <div><dt>Trigger branch</dt><dd><code>{job.trigger.branch ?? 'Not recorded'}</code></dd></div>
+          {job.trigger.target_branch && <div><dt>Requested target branch</dt><dd><code>{job.trigger.target_branch}</code></dd></div>}
           <div><dt>Originating operator action</dt><dd>{job.trigger.action_id ? <Link to={`/actions/${encodeURIComponent(job.trigger.action_id)}`}>Inspect action</Link> : 'Not recorded'}</dd></div>
           <div><dt>Webhook receipt reference</dt><dd>{job.trigger.receipt_id ? <><code>{job.trigger.receipt_id}</code> <Link to="/receipts">Receipt history</Link></> : 'Not recorded'}</dd></div>
           {data.execution_target && <>

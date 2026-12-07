@@ -174,8 +174,34 @@ describe('ready issues', () => {
     await user.click(screen.getByRole('button', { name: 'Queue fix' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
-    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro' } }])
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro', target_branch: 'main' } }])
     expect((await client.jobs({ project_id: 123, resource_type: 'issue', resource_iid: 45 })).items).toHaveLength(1)
+  })
+
+  it('offers main (default) and staging target branch options next to fixing model on Ready issues', async () => {
+    const backend = createFixtureBackend({ authenticated: true })
+    const posts: { path: string; body: unknown }[] = []
+    const client = new MonitoringClient((input, init) => {
+      if (init?.method === 'POST') posts.push({ path: String(input), body: JSON.parse(String(init.body)) })
+      return backend.fetch(input, init)
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/issues?project_id=123']}><App client={client} mode="fixtures" /></MemoryRouter>)
+
+    const branchSelect = await screen.findByLabelText('Target branch for issue #45')
+    expect(branchSelect).toHaveValue('main')
+    expect(Array.from((branchSelect as HTMLSelectElement).options).map((o) => o.value)).toEqual(['main', 'staging'])
+
+    await user.selectOptions(branchSelect, 'staging')
+    expect(branchSelect).toHaveValue('staging')
+    await user.click(screen.getByRole('button', { name: 'Queue fix: issue #45' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Confirm Queue fix' })
+    expect(dialog).toHaveTextContent('Target branch: staging')
+    await user.click(screen.getByRole('button', { name: 'Queue fix' }))
+
+    await screen.findByRole('region', { name: 'Recorded action result' })
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro', target_branch: 'staging' } }])
   })
 
   it('shows the fixed Banter project label instead of a picker when one project is configured', async () => {

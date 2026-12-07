@@ -653,16 +653,22 @@ export interface components {
             source_job_id: components["schemas"]["NullableId"];
             selected_at: components["schemas"]["NullableTimestamp"];
         };
-        /** @description Requested Resource and optional fresh-job fixing model. Does not specify the resolved Execution Target or override backend authorization. Continuations inherit their source model and refuse any model override. */
+        /**
+         * @description Requested MR target branch for issue work (default: main). Rejected for merge_request starts.
+         * @enum {string}
+         */
+        TargetBranch: "main" | "staging";
+        /** @description Requested Resource, optional fresh-job fixing model and optional issue target branch (main or staging). Does not specify the resolved Execution Target or override backend authorization. Continuations inherit their source model and target branch and refuse overrides. */
         StartInput: {
             project_id: components["schemas"]["IntegerId"];
             /** @enum {string} */
             resource_type: "issue" | "merge_request";
             resource_iid: components["schemas"]["IntegerId"];
             model?: components["schemas"]["ModelReference"];
+            target_branch?: components["schemas"]["TargetBranch"];
             /** @description Optional preserved needs_human/canceled job ID for the same resource to seed a bounded 60-step follow-up run with its original fixing model. */
             resume_from_job_id?: components["schemas"]["IntegerId"];
-        } & unknown;
+        } & (unknown & unknown);
         LoginInput: {
             username: string;
             /** @description Never logged, echoed, audited or returned */
@@ -792,6 +798,7 @@ export interface components {
             pipeline_status: string | null;
             pipeline_sha: components["schemas"]["NullableRevision"];
             branch: string | null;
+            target_branch?: components["schemas"]["TargetBranch"] | null;
             receipt_id: components["schemas"]["OpaqueId"] | null;
             action_id: components["schemas"]["OpaqueId"] | null;
         };

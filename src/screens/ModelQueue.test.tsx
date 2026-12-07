@@ -29,7 +29,7 @@ it.each([
   expect(posts).toHaveLength(0)
   await user.click(within(dialog).getByRole('button', { name: 'Queue fix' }))
   await screen.findByRole('region', { name: 'Recorded action result' })
-  expect(posts).toEqual([{ project_id: 123, resource_type, resource_iid: iid, model: 'litellm/gpt-6.1-sol' }])
+  expect(posts).toEqual([{ project_id: 123, resource_type, resource_iid: iid, model: 'litellm/gpt-6.1-sol', ...(resource_type === 'issue' ? { target_branch: 'main' } : {}) }])
 })
 
 it('uses the same fixing-model selector on Overview manual start', async () => {
@@ -54,7 +54,7 @@ it('uses the same fixing-model selector on Overview manual start', async () => {
   expect(dialog).toHaveTextContent('litellm/gpt-6.1-sol')
   await user.click(within(dialog).getByRole('button', { name: 'Queue work' }))
   await screen.findByRole('region', { name: 'Recorded action result' })
-  expect(posts).toEqual([{ project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/gpt-6.1-sol' }])
+  expect(posts).toEqual([{ project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/gpt-6.1-sol', target_branch: 'main' }])
 })
 
 it('keeps the displayed default frozen while a queue confirmation is open', async () => {
@@ -76,5 +76,5 @@ it('keeps the displayed default frozen while a queue confirmation is open', asyn
   expect(dialog).toHaveTextContent('litellm/tencent-kimi-k3.1-pro')
   await user.click(within(dialog).getByRole('button', { name: 'Queue fix' }))
   await screen.findByRole('region', { name: 'Recorded action result' })
-  expect(posts).toEqual([{ project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro' }])
+  expect(posts).toEqual([{ project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro', target_branch: 'main' }])
 })
