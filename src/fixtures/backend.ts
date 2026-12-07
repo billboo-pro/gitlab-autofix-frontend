@@ -3,6 +3,7 @@ import { createJobFixtures, healthFixture } from './data'
 import { artifactFixtures, artifactResponse } from './artifacts'
 import { receiptFixtures } from './receipts'
 import { actionFixtures } from './actions'
+import { initialDefaultModel, modelCatalogFixture } from './models'
 import { LOCAL_BROWSER_ORIGINS, validateBrowserOrigins } from '../public-config'
 
 export const fixtureCredentials = { username: 'operator', password: 'fixture-only-password' }
@@ -40,6 +41,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
   let pipelineEnabled = options.pipelineEnabled ?? true
   let pipelineEpoch = 0
   const details = createJobFixtures()
+  const modelCatalog = modelCatalogFixture()
+  const modelSettings: Schema<'ModelSettings'> = { default_model: initialDefaultModel, revision: 1, updated_at: new Date().toISOString(), updated_by: null }
   const artifactStore = new Map([...details.keys()].map((id) => [id, artifactFixtures(id)]))
   const cursors = new Map<string, { signature: string; after: string }>()
   const logCursors = new Map<string, { jobId: number; generation: string }>()
@@ -90,6 +93,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     const acknowledge = path.match(/^\/jobs\/(\d+)\/acknowledgment$/)
     const reset = path.match(/^\/projects\/(\d+)\/merge-requests\/(\d+)\/attempt-budget\/reset$/)
     const kind: Schema<'ActionKind'> | null = path === '/automation/pipeline-switch' && method === 'POST' ? 'pipeline_switch'
+      : path === '/settings/default-model' && method === 'PUT' ? 'set_default_model'
       : path === '/automation/hold' && method === 'POST' ? 'hold' : path === '/jobs' && method === 'POST' ? 'start'
       : cancel && method === 'POST' ? 'cancel'
       : replayCandidate && method === 'POST' ? 'replay_candidate'
@@ -135,8 +139,26 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       original.principalId === operator.id ? 'This key is already bound to different operation, subject or input. No additional effect.'
         : 'This key is reserved for another principal. No additional effect was accepted.', [], false)
     if (!input || (kind === 'pipeline_switch' ? Object.keys(input).sort().join(',') !== 'enabled,epoch,runtime_id' || typeof input.enabled !== 'boolean' || !Number.isSafeInteger(input.epoch) || Number(input.epoch) < 0
-      : kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).sort().join(',') !== 'project_id,resource_iid,resource_type' : Object.keys(input).length > 0)) {
-      return refuse(422, 'invalid_control_input', kind === 'start' ? 'Start accepts only project_id, resource_type and resource_iid.' : 'This control requires an empty JSON object.')
+      : kind === 'set_default_model' ? Object.keys(input).sort().join(',') !== 'model,revision' || typeof input.model !== 'string' || !Number.isSafeInteger(input.revision) || Number(input.revision) < 0
+      : kind === 'hold' ? Object.keys(input).join(',') !== 'runtime_id' : kind === 'start' ? !resource || Object.keys(input).some((key) => !['project_id', 'resource_iid', 'resource_type', 'model', 'resume_from_job_id'].includes(key)) : Object.keys(input).length > 0)) {
+      return refuse(422, 'invalid_control_input', kind === 'start' ? 'Start accepts resource identifiers and an optional fixing model.' : 'This control requires an empty JSON object.')
+    }
+    if (kind === 'set_default_model') {
+      if (input.revision !== modelSettings.revision) return refuse(409, 'settings_revision_conflict', 'The shared default changed; reload Settings before saving.')
+      const selected = modelCatalog.items.find((item) => item.model === input.model && item.available)
+      if (!selected) return refuse(422, 'model_not_available', 'Choose an available fixing model.')
+      const before = modelSettings.default_model
+      const changed = before !== selected.model
+      if (changed) {
+        modelSettings.default_model = selected.model
+        modelSettings.revision++
+        modelSettings.updated_at = now()
+        modelSettings.updated_by = { kind: 'dashboard_operator', id: operator.id, label: operator.username }
+      }
+      return finish(changed ? 'applied' : 'no_op', { ...base,
+        effect: changed ? 'default_model_saved' : 'default_model_unchanged',
+        default_model_before: before, default_model_after: selected.model, settings_revision: modelSettings.revision,
+        message: 'Shared default saved for new work only; no job was started.', applied_at: now() }, 200)
     }
     if (kind === 'pipeline_switch') {
       const selectedEnabled = input.enabled === true
@@ -169,6 +191,11 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     if (automationState !== 'enabled') return refuse(409, 'automation_held', 'Automation Hold refuses this control; owner-local scoped maintenance is separate.')
     if (kind === 'start' && !pipelineEnabled) return refuse(409, 'pipeline_automation_off', 'Pipeline automation is Off; no manual work was started.')
     if (kind === 'start' && resource) {
+      if (input.resume_from_job_id !== undefined && input.model !== undefined) return refuse(409, 'job_model_locked', 'Continuations inherit their original fixing model.')
+      if (input.resume_from_job_id !== undefined) return refuse(409, 'resume_unavailable', 'No preserved continuation candidate is supplied by this fixture.')
+      const model = input.model ?? modelSettings.default_model
+      const selected = modelCatalog.items.find((item) => item.model === model && item.available)
+      if (!selected) return refuse(422, 'model_not_available', 'Choose an available cataloged fixing model.')
       const busy = [...details.values()].filter((detail) => ['queued', 'running'].includes(detail.job.lifecycle)
         && ((detail.job.resource?.project_id === resource!.project_id && detail.job.resource.resource_type === resource!.resource_type && detail.job.resource.resource_iid === resource!.resource_iid)
           || (resource!.resource_type === 'merge_request' && detail.execution_target?.project_id === resource!.project_id && detail.execution_target.merge_request_iid === resource!.resource_iid))).map((detail) => detail.job.id)
@@ -180,6 +207,7 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
       jobId = Math.max(...details.keys()) + 1
       const queued = structuredClone(details.get(11)!)
       queued.job = { ...queued.job, id: jobId, project_id: resource.project_id, resource, context: null, created_at: now(),
+        model_selection: { model: selected.model, name: selected.name, source: input.model === undefined ? 'default' : 'explicit', source_job_id: null, selected_at: now() },
         started_at: null, finished_at: null, execution_mode: 'unknown', lifecycle: 'queued', outcome: null,
         attention: { requires_human_review: null, acknowledged: false, acknowledged_at: null }, cancel_requested: false, can_cancel: true,
         trigger: { origin: 'manual', kind: resource.resource_type === 'issue' ? 'issue' : 'pipeline', action_id: id, receipt_id: null,
@@ -297,6 +325,8 @@ export function createFixtureBackend(options: { authenticated?: boolean; pageSiz
     if (path === '/health' && method === 'GET') {
       return Response.json(healthFixture([...details.values()].map((detail) => detail.job), healthStatus, automationState, runtimeId, pipelineEnabled, pipelineEpoch), { headers: { 'Cache-Control': 'no-store' } })
     }
+    if (path === '/models' && method === 'GET') return Response.json(modelCatalog, { headers: { 'Cache-Control': 'no-store' } })
+    if (path === '/settings' && method === 'GET') return Response.json(modelSettings, { headers: { 'Cache-Control': 'no-store' } })
     if (path === '/projects' && method === 'GET') {
       const projects: Schema<'ProjectList'> = { items: [
         { id: 123, path: 'demo/project', web_url: 'https://gitlab.example.test/demo/project' },

@@ -30,7 +30,7 @@ describe('offline production packaging', () => {
       const tabs = styles.match(/\.mobile-tabs\{([^}]*)\}/)?.[1] ?? ''
       expect(tabs).toContain('position:fixed')
       expect(tabs).toContain('bottom:0')
-      expect(tabs).toContain('grid-template-columns:repeat(5,minmax(0,1fr))')
+      expect(tabs).toContain('grid-template-columns:repeat(4,minmax(0,1fr))')
       for (const edge of ['right', 'bottom', 'left']) expect(tabs).toContain(`env(safe-area-inset-${edge}`)
       const coarse = styles.match(/@media\(pointer:coarse\)\{(.*?)\}\}/)?.[1] ?? ''
       for (const selector of ['button', 'input', 'select', 'textarea', 'summary', 'a[href]', '[role=button]']) expect(coarse).toContain(selector)

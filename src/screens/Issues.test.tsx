@@ -174,7 +174,7 @@ describe('ready issues', () => {
     await user.click(screen.getByRole('button', { name: 'Queue fix' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
-    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45 } }])
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro' } }])
     expect((await client.jobs({ project_id: 123, resource_type: 'issue', resource_iid: 45 })).items).toHaveLength(1)
   })
 

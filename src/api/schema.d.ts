@@ -144,6 +144,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safe LiteLLM fixing-model catalog
+         * @description Locally retained, owner-refreshed OpenCode chat-model metadata for provider litellm. Includes distinct aliases and older versions. No discovery, inference or provider credentials are exposed or triggered by this read. Cached availability is not a real repair benchmark.
+         */
+        get: operations["list_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared default fixing model
+         * @description One backend-owned default for all Dashboard Operators. Existing job selections and compaction configuration are not changed by this preference.
+         */
+        get: operations["get_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/default-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the shared default for new work only
+         * @description Audited and revision-checked preference change, allowed while held/off without activating automation or admitting work. A stale revision returns 409 settings_revision_conflict; an unavailable model returns 422 model_not_available. Matching retries return the historical action without changing the preference again.
+         */
+        put: operations["set_default_model"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -223,7 +283,7 @@ export interface paths {
         put?: never;
         /**
          * Queue normal work for an existing issue or MR
-         * @description Input identifies the Requested Resource, not the resolved Execution Target. Existing project, owner/readiness, scope/profile, attempt-budget and dry-run/live rules remain authoritative. MR pipeline selection is backend-owned; absent/nonterminal selected pipelines reject, success/staleness may produce reporting-only work. Queuing is not agent launch or repair admission. New starts on known busy targets return 409; matching committed replays do not reselect a pipeline. No URL, prompt, branch, revision, pipeline, profile or force override.
+         * @description Input identifies the Requested Resource, not the resolved Execution Target. A fresh request may select a cataloged fixing model; omission resolves the shared default once at queue admission. The model is immutable, including during continuation; resume_from_job_id cannot accompany model and returns 409 job_model_locked if overridden. Matching retries preserve the original model/job even after defaults change. Existing project, owner/readiness, scope/profile, attempt-budget and dry-run/live rules remain authoritative. MR pipeline selection is backend-owned; absent/nonterminal selected pipelines reject, success/staleness may produce reporting-only work. Queuing is not agent launch or repair admission. New starts on known busy targets return 409. No URL, prompt, branch, revision, pipeline, profile, compaction or force override.
          */
         post: operations["start_job"];
         delete?: never;
@@ -538,7 +598,7 @@ export interface components {
          */
         ExecutionOutcome: "published" | "reported" | "needs_human" | "not_a_code_issue" | "skipped" | "canceled" | "dry_run" | "unknown";
         /** @enum {string} */
-        ActionKind: "start" | "cancel" | "replay_candidate" | "reset_budget" | "acknowledge" | "hold" | "pipeline_switch" | "unknown";
+        ActionKind: "start" | "cancel" | "replay_candidate" | "reset_budget" | "acknowledge" | "hold" | "pipeline_switch" | "set_default_model" | "unknown";
         /** @enum {string} */
         ActionState: "pending" | "applied" | "no_op" | "rejected" | "interrupted" | "unknown";
         /** @description Stable machine reason; clients must tolerate unrecognized codes. Operational access uses authentication_required (401) for revoked/disabled/wrong-audience sessions. Principal-owned control conflicts use idempotency_actor_conflict or idempotency_owner_unavailable (409); untrusted private ingress uses ingress_not_allowed (403). These are not an exhaustive enum. */
@@ -557,15 +617,52 @@ export interface components {
             epoch: number;
             enabled: boolean;
         };
-        /** @description Requested Resource only. Does not specify the resolved Execution Target or override backend authorization. */
+        /** @description Exact case-sensitive catalog reference; no variant or arbitrary provider selector. */
+        ModelReference: string;
+        SettingsRevision: number;
+        ModelCatalogItem: {
+            model: components["schemas"]["ModelReference"];
+            name: string;
+            available: boolean;
+            reason: components["schemas"]["NullableText"];
+        };
+        ModelCatalog: {
+            items: components["schemas"]["ModelCatalogItem"][];
+            revision: components["schemas"]["SettingsRevision"];
+            /** @enum {string} */
+            availability: "available" | "cached" | "unavailable";
+            observed_at: components["schemas"]["NullableTimestamp"];
+            refresh_error: components["schemas"]["ReasonCode"] | null;
+        };
+        ModelSettings: {
+            default_model: components["schemas"]["ModelReference"];
+            revision: components["schemas"]["SettingsRevision"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            updated_by: components["schemas"]["Actor"] | null;
+        };
+        DefaultModelInput: {
+            model: components["schemas"]["ModelReference"];
+            revision: components["schemas"]["SettingsRevision"];
+        };
+        /** @description Assigned fixing model, independent of whether inference executed. Inherited replay can retain unknown attribution. Historical observed models have no synthesized queue timestamp. */
+        JobModelSelection: {
+            model: components["schemas"]["ModelReference"] | null;
+            name: string | null;
+            /** @enum {string} */
+            source: "default" | "explicit" | "inherited" | "observed";
+            source_job_id: components["schemas"]["NullableId"];
+            selected_at: components["schemas"]["NullableTimestamp"];
+        };
+        /** @description Requested Resource and optional fresh-job fixing model. Does not specify the resolved Execution Target or override backend authorization. Continuations inherit their source model and refuse any model override. */
         StartInput: {
             project_id: components["schemas"]["IntegerId"];
             /** @enum {string} */
             resource_type: "issue" | "merge_request";
             resource_iid: components["schemas"]["IntegerId"];
-            /** @description Optional preserved needs_human/canceled job ID for the same resource to seed a bounded 60-step follow-up run. */
+            model?: components["schemas"]["ModelReference"];
+            /** @description Optional preserved needs_human/canceled job ID for the same resource to seed a bounded 60-step follow-up run with its original fixing model. */
             resume_from_job_id?: components["schemas"]["IntegerId"];
-        };
+        } & unknown;
         LoginInput: {
             username: string;
             /** @description Never logged, echoed, audited or returned */
@@ -767,6 +864,8 @@ export interface components {
             external_review_pending?: boolean;
             /** @description Observed OpenCode token and spend telemetry when an agent run executed; null for legacy, queued, dry-run or pre-agent jobs. */
             usage?: components["schemas"]["UsageSummary"] | null;
+            /** @description Read-only fixing selection retained independently of report/usage; null or absent means not recorded. */
+            model_selection?: components["schemas"]["JobModelSelection"] | null;
         };
         JobPage: {
             items: components["schemas"]["JobSummary"][];
@@ -1094,7 +1193,7 @@ export interface components {
         /** @description Historical control effect/refusal, not current job state. Cancellation requested is not cancellation completed. A replayed reset reports its original before/after values, not another reset. */
         ActionResult: {
             /** @enum {string} */
-            effect: "pending" | "queued" | "hold_requested" | "pipeline_armed" | "pipeline_disabled" | "cancellation_requested" | "budget_reset" | "acknowledged" | "already_acknowledged" | "already_zero" | "rejected" | "interrupted" | "unknown";
+            effect: "pending" | "queued" | "hold_requested" | "pipeline_armed" | "pipeline_disabled" | "cancellation_requested" | "budget_reset" | "acknowledged" | "already_acknowledged" | "already_zero" | "default_model_saved" | "default_model_unchanged" | "rejected" | "interrupted" | "unknown";
             job_id: components["schemas"]["NullableId"];
             attempts_before: number | null;
             attempts_after: number | null;
@@ -1102,6 +1201,9 @@ export interface components {
             reason_code: components["schemas"]["ReasonCode"] | null;
             message: string;
             applied_at: components["schemas"]["NullableTimestamp"];
+            default_model_before?: components["schemas"]["ModelReference"];
+            default_model_after?: components["schemas"]["ModelReference"];
+            settings_revision?: components["schemas"]["SettingsRevision"];
         };
         ControlReceipt: {
             action_id: components["schemas"]["OpaqueId"];
@@ -1455,6 +1557,74 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    list_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fixing-model inventory */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shared model preference */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    set_default_model: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description New opaque key per operator intent; reuse only for the same verified principal and matching operation/subject/input. Keys are globally reserved and principal-owned. Another principal receives 409 idempotency_actor_conflict; unattributable legacy ownership receives 409 idempotency_owner_unavailable. Both refuse without another effect. Committed bindings remain durable across retention/relogin and replays never reselect pipelines. Never use a password or session token as a key.
+                 * @example cc3d40b7-e386-446d-a6ee-32eb3f3b1869
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultModelInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ControlApplied"];
+            409: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

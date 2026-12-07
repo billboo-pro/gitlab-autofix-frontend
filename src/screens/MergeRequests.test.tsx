@@ -75,7 +75,7 @@ describe('owned merge requests', () => {
     await user.click(screen.getByRole('button', { name: 'Queue work' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
-    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45 } }])
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'issue', resource_iid: 45, model: 'litellm/tencent-kimi-k3.1-pro' } }])
   })
 
   it('confirms a fresh MR retry and sends only its requested resource without resetting budget', async () => {
@@ -94,7 +94,7 @@ describe('owned merge requests', () => {
     await user.click(screen.getByRole('button', { name: 'Queue fix' }))
 
     await screen.findByRole('region', { name: 'Recorded action result' })
-    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'merge_request', resource_iid: 72 } }])
+    expect(posts).toEqual([{ path: '/api/v1/jobs', body: { project_id: 123, resource_type: 'merge_request', resource_iid: 72, model: 'litellm/tencent-kimi-k3.1-pro' } }])
     expect((await client.budget(123, 72)).attempts_used).toBe(0)
     expect((await client.jobs({ project_id: 123, resource_type: 'merge_request', resource_iid: 72 })).items).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /enable|resume automation/i })).not.toBeInTheDocument()

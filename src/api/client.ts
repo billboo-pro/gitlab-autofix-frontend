@@ -1,6 +1,6 @@
 import type { ActionFilters, ArtifactContent, HttpTransport, JobFilters, LogQuery, PageQuery, ReceiptFilters, Schema } from './types'
 import { ApiError, isRecord, responseError } from './errors'
-import { idPath, isOpaqueId, opaquePath } from './identifiers'
+import { idPath, isModelReference, isOpaqueId, opaquePath } from './identifiers'
 import { assertSafeNumbers } from './protocol'
 import { newControlIntent } from './intents'
 import type { ControlIntent, ControlSpec } from './intents'
@@ -152,6 +152,34 @@ export class MonitoringClient {
     return this.request('/projects', { signal })
   }
 
+  async models(signal?: AbortSignal): Promise<Schema<'ModelCatalog'>> {
+    const result = await this.request<Schema<'ModelCatalog'>>('/models', { signal })
+    if (!isRecord(result) || !Array.isArray(result.items) || result.items.length > 4096
+        || !Number.isSafeInteger(result.revision) || result.revision < 0
+        || !['available', 'cached', 'unavailable'].includes(result.availability)
+        || result.items.some((item) => !isRecord(item) || !isModelReference(item.model)
+          || typeof item.name !== 'string' || item.name.length > 256 || typeof item.available !== 'boolean'
+          || (item.reason !== null && typeof item.reason !== 'string'))
+        || new Set(result.items.map((item) => item.model)).size !== result.items.length) {
+      throw new ApiError(0, 'invalid_response', 'The backend returned an invalid fixing-model inventory.')
+    }
+    return { items: result.items.map(({ model, name, available, reason }) => ({ model, name, available, reason })),
+      revision: result.revision, availability: result.availability, observed_at: result.observed_at, refresh_error: result.refresh_error }
+  }
+
+  async modelSettings(signal?: AbortSignal): Promise<Schema<'ModelSettings'>> {
+    const result = await this.request<Schema<'ModelSettings'>>('/settings', { signal })
+    if (!isRecord(result) || !isModelReference(result.default_model)
+        || !Number.isSafeInteger(result.revision) || result.revision < 0
+        || (result.updated_by !== null && (!isRecord(result.updated_by)
+          || !['dashboard_operator', 'local_cli', 'unknown'].includes(result.updated_by.kind)
+          || typeof result.updated_by.label !== 'string'))) {
+      throw new ApiError(0, 'invalid_response', 'The backend returned invalid shared model settings.')
+    }
+    return { default_model: result.default_model, revision: result.revision, updated_at: result.updated_at,
+      updated_by: result.updated_by ? { kind: result.updated_by.kind, id: result.updated_by.id, label: result.updated_by.label } : null }
+  }
+
   async ownedMergeRequests(projectId: number, page = 1, signal?: AbortSignal): Promise<Schema<'OwnedMergeRequestPage'>> {
     if (!Number.isSafeInteger(page) || page < 1 || page > 100) throw new ApiError(0, 'invalid_filter', 'Choose an MR page from 1 to 100.')
     const result = await this.request<Schema<'OwnedMergeRequestPage'>>(`/projects/${idPath(projectId)}/merge-requests?page=${page}`, { signal })
@@ -246,6 +274,8 @@ export class MonitoringClient {
     if (spec.kind === 'pipeline_switch') return this.request('/automation/pipeline-switch', { method: 'POST',
       body: { runtime_id: opaquePath(spec.runtimeId), epoch: spec.epoch, enabled: spec.enabled }, key })
     if (spec.kind === 'start') return this.request('/jobs', { method: 'POST', body: spec.resource, key })
+    if (spec.kind === 'set_default_model') return this.request('/settings/default-model', { method: 'PUT',
+      body: { model: spec.model, revision: spec.revision }, key })
     if (spec.kind === 'reset_budget') return this.request(`/projects/${idPath(spec.projectId)}/merge-requests/${idPath(spec.mrId)}/attempt-budget/reset`, { method: 'POST', body: {}, key })
     if (spec.kind === 'replay_candidate') return this.request(`/jobs/${idPath(spec.jobId)}/replay-candidate`, { method: 'POST', body: {}, key })
     return this.request(`/jobs/${idPath(spec.jobId)}/${spec.kind === 'cancel' ? 'cancel' : 'acknowledgment'}`, {

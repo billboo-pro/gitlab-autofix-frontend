@@ -105,7 +105,7 @@ describe('deliberate operator controls', () => {
     expect(starts[0].headers.get('Idempotency-Key')).toBe(starts[1].headers.get('Idempotency-Key'))
     expect(starts[0].headers.get('Idempotency-Key')).not.toBe(starts[0].headers.get('X-CSRF-Token'))
     expect(starts[0].body).toBe(starts[1].body)
-    expect(JSON.parse(starts[0].body)).toEqual({ project_id: 123, resource_type: 'merge_request', resource_iid: 72 })
+    expect(JSON.parse(starts[0].body)).toEqual({ project_id: 123, resource_type: 'merge_request', resource_iid: 72, model: 'litellm/tencent-kimi-k3.1-pro' })
     const queued = await client.jobs({ project_id: 123, resource_type: 'merge_request', resource_iid: 72 })
     expect(queued.items).toHaveLength(1)
     expect(queued.items[0].lifecycle).toBe('queued')

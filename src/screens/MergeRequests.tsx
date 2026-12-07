@@ -5,6 +5,8 @@ import { parseId } from '../api/identifiers'
 import { useAuth } from '../auth/useAuth'
 import { usePolling } from '../data/usePolling'
 import { useSoleProject } from '../data/useSoleProject'
+import { useFixingModelSelection, useModels } from '../data/useModels'
+import ModelSelect from '../ui/ModelSelect'
 import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
 import JobControls from '../controls/JobControls'
@@ -24,29 +26,38 @@ function MRControls({ mr, stale, jobStale }: { mr: Schema<'OwnedMergeRequest'>; 
   const auth = useAuth()
   const automation = useAutomation()
   const { controller } = useControls()
+  const model = useFixingModelSelection()
   const disabled = stale || !mr.can_run || !automation.changesAllowed || auth.stale || auth.pending || controller.blocked
   return <>
-    <button type="button" disabled={disabled} aria-label={`Queue fix: MR !${mr.mr_iid}`}
-      onClick={() => controller.begin({ kind: 'start', resource: { project_id: mr.project_id, resource_type: 'merge_request', resource_iid: mr.mr_iid } },
-        'Confirm Queue fix', `Request a fresh job for MR !${mr.mr_iid}. The backend rechecks ownership and the current failed pipeline, scope and remaining attempt budget before admitting work. This does not resume an old agent, reset attempts or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
+    <div className="fixing-controls">
+      <ModelSelect context={`MR !${mr.mr_iid}`} items={model.catalog.data?.items ?? []} value={model.model}
+        onChange={model.setModel} disabled={disabled || !model.selectable} />
+      <button type="button" disabled={disabled || !model.ready} aria-label={`Queue fix: MR !${mr.mr_iid}`}
+        onClick={() => controller.begin({ kind: 'start', resource: { project_id: mr.project_id, resource_type: 'merge_request', resource_iid: mr.mr_iid, model: model.model } },
+          'Confirm Queue fix', `Request a fresh job for MR !${mr.mr_iid}. Fixing model: ${model.model}. The backend rechecks ownership and the current failed pipeline, scope and remaining attempt budget before admitting work. This does not resume an old agent, reset attempts or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
+    </div>
     {mr.run_block_reason && <p className="small muted mt-3 mb-0">{mr.run_block_reason}</p>}
+    {mr.job && <p className="small muted mt-3 mb-0" title={mr.job.model_selection?.model ?? undefined}>Recorded job model: <code>{mr.job.model_selection?.name ?? mr.job.model_selection?.model ?? 'Not recorded'}</code></p>}
     {mr.job && <JobControls job={mr.job} stale={jobStale} />}
   </>
 }
 
 function Inventory({ projectId, page, onPage }: { projectId: number; page: number; onPage: (page: number) => void }) {
   const { client } = useAuth()
+  const models = useModels()
   const load = useCallback((signal: AbortSignal) => client.ownedMergeRequests(projectId, page, signal), [client, projectId, page])
   const query = usePolling(load)
   const data = query.data
   const stale = query.stale || !!query.error || !data || data.stale
   return <>
     <QueryStatus query={query} label="owned merge requests" />
+    <QueryStatus query={models.catalog} label="fixing models" />
+    <QueryStatus query={models.settings} label="shared model settings" />
     {data && <>
       <p className={`notice mb-6 ${data.stale ? 'warn' : ''}`} role="status">{data.reason ?? 'Shared MR metadata snapshot; controls independently recheck current authority.'}
         <span className="block small mt-2">GitLab checked: <Timestamp value={data.gitlab_observed_at} /> · <Badge value={data.availability} /></span></p>
       {data.items.length === 0 ? <Empty>{data.availability === 'unavailable' ? 'No owned-MR snapshot is available. Held startup does not contact GitLab.' : 'No open owned MRs on this page.'}</Empty>
-        : <div className="grid gap-5" aria-label="Owned merge requests">{data.items.map((mr) => <section className="card" key={`${mr.project_id}:${mr.mr_iid}`} aria-labelledby={`mr-${mr.mr_iid}-heading`}>
+        : <div className="grid gap-5" aria-label="Owned merge requests">{data.items.map((mr) => <section className="card model-controls-card" key={`${mr.project_id}:${mr.mr_iid}`} aria-labelledby={`mr-${mr.mr_iid}-heading`}>
           <div className="card-heading"><h2 id={`mr-${mr.mr_iid}-heading`}>MR !{mr.mr_iid} · <span>{mr.title}</span></h2><Badge value={mr.pipeline_status} /></div>
           <div className="p-5"><dl className="facts lg:grid-cols-3">
             <div><dt>Source → target</dt><dd><code>{mr.source_branch ?? 'Unknown'}</code> → <code>{mr.target_branch ?? 'Unknown'}</code></dd></div>

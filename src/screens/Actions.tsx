@@ -21,7 +21,7 @@ function History({ filters }: { filters: ActionFilters }) {
           <td><Link className="font-semibold" to={`/actions/${encodeURIComponent(action.id)}`}>Action {action.id.slice(0, 8)}</Link><div className="small muted"><Timestamp value={action.requested_at} /></div></td>
           <td><Badge value={action.kind} /><div className="mt-2"><Badge value={action.state} tone={action.state === 'interrupted' || action.state === 'rejected' ? 'warn' : undefined} /></div></td>
           <td>{action.actor.label}<div className="small muted">{action.actor.kind.replaceAll('_', ' ')}</div></td>
-          <td>{action.requested_resource ? <>Project #{action.requested_resource.project_id}<div className="small muted">{action.requested_resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}{action.requested_resource.resource_iid}</div></> : 'Not recorded'}
+           <td>{action.requested_resource ? <>Project #{action.requested_resource.project_id}<div className="small muted">{action.requested_resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}{action.requested_resource.resource_iid}</div></> : action.kind === 'set_default_model' ? 'Shared application setting' : 'Not recorded'}
             {action.job_id && <div><Link to={`/jobs/${action.job_id}`}>Job #{action.job_id}</Link></div>}</td>
           <td className="max-w-80"><Badge value={action.result.effect} /><div className="small whitespace-pre-wrap break-words mt-2">{action.result.message}</div></td>
           <td>{action.replay_count}</td>

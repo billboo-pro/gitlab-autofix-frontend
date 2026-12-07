@@ -28,12 +28,16 @@ function Detail({ id }: { id: string }) {
           <div><dt>Finished at</dt><dd><Timestamp value={action.finished_at} /></dd></div>
           <div><dt>Actor</dt><dd>{action.actor.label} · {action.actor.kind.replaceAll('_', ' ')}</dd></div>
           <div><dt>Actor reference</dt><dd><code>{action.actor.id ?? 'Not recorded'}</code></dd></div>
-          <div><dt>Originally requested resource</dt><dd>{action.requested_resource ? <>Project #{action.requested_resource.project_id} · {action.requested_resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}{action.requested_resource.resource_iid}</> : 'Not recorded'}</dd></div>
+           <div><dt>Originally requested resource</dt><dd>{action.requested_resource ? <>Project #{action.requested_resource.project_id} · {action.requested_resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}{action.requested_resource.resource_iid}</> : action.kind === 'set_default_model' ? 'Shared application setting' : 'Not recorded'}</dd></div>
           <div><dt>Matching replay count</dt><dd>{action.replay_count} · one action, not additional effects</dd></div>
         </dl></section>
       <section className="card" aria-labelledby="action-result-heading"><div className="card-heading"><h2 id="action-result-heading">Recorded action result</h2><Badge value={action.result.effect} /></div><div className="p-5">
         <p className="whitespace-pre-wrap break-words">{action.result.message}</p>
         <dl className="facts"><div><dt>Effect applied at</dt><dd><Timestamp value={action.result.applied_at} /></dd></div>
+          {action.kind === 'set_default_model' && <>
+            <div><dt>Historical default before → after</dt><dd><code>{action.result.default_model_before ?? 'Not recorded'}</code> → <code>{action.result.default_model_after ?? 'Not recorded'}</code></dd></div>
+            <div><dt>Settings revision</dt><dd>{action.result.settings_revision ?? 'Not recorded'}</dd></div>
+          </>}
           <div><dt>Reason code</dt><dd><code>{action.result.reason_code ?? 'Not recorded'}</code></dd></div>
           <div><dt>Historical attempts before → after</dt><dd>{action.result.attempts_before ?? 'Not recorded'} → {action.result.attempts_after ?? 'Not recorded'}</dd></div>
           <div><dt>Original seen time</dt><dd><Timestamp value={action.result.acknowledged_at} /></dd></div></dl>

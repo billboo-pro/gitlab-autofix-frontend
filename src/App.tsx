@@ -13,6 +13,8 @@ import Budgets from './screens/Budgets'
 import Receipts from './screens/Receipts'
 import Actions from './screens/Actions'
 import ActionDetail from './screens/ActionDetail'
+import Settings from './screens/Settings'
+import ModelsProvider from './data/ModelsProvider'
 import ProjectsProvider from './data/ProjectsProvider'
 import ControlsProvider from './controls/ControlsProvider'
 import ControlOverlay from './controls/ControlOverlay'
@@ -25,7 +27,7 @@ import RouteFocus from './ui/RouteFocus'
 import type { DashboardBuildInfo } from './public-config'
 import { useMediaQuery } from './ui/viewport'
 
-const destinations = [['/', 'Overview'], ['/issues', 'Issues'], ['/merge-requests', 'Owned MRs'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions']] as const
+const destinations = [['/', 'Overview'], ['/issues', 'Issues'], ['/merge-requests', 'Owned MRs'], ['/jobs', 'Jobs'], ['/budgets', 'Budgets'], ['/receipts', 'Receipts'], ['/actions', 'Actions'], ['/settings', 'Settings']] as const
 
 function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend'; fixture?: FixtureBackend; buildInfo: DashboardBuildInfo }) {
   const auth = useAuth()
@@ -57,7 +59,7 @@ function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend
         {auth.stale && <p className="notice warn" role="status">Session connection stale / disconnected. Retained data is not current; controls are paused.</p>}
         {auth.error && <ErrorNotice error={auth.error} />}
         <AutomationProvider><AutomationHold /><PipelineAutomationSwitch /><ControlOverlay />
-        <ProjectsProvider><Routes>
+        <ProjectsProvider><ModelsProvider><Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/issues" element={<Issues />} />
           <Route path="/merge-requests" element={<MergeRequests />} />
@@ -67,8 +69,9 @@ function SessionGate({ mode, fixture, buildInfo }: { mode: 'fixtures' | 'backend
           <Route path="/receipts" element={<Receipts />} />
           <Route path="/actions" element={<Actions />} />
           <Route path="/actions/:actionId" element={<ActionDetail />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<><h1>Page not found</h1><NavLink to="/">Return to Overview</NavLink></>} />
-        </Routes></ProjectsProvider></AutomationProvider>
+        </Routes></ModelsProvider></ProjectsProvider></AutomationProvider>
       </main>
     </div>
     {!wide && navigation}

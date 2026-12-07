@@ -61,7 +61,7 @@
   .demo-banner { @apply border-b border-line bg-warning-soft px-5 py-2 text-sm text-warning; }
   .app-shell {
     @apply grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)];
-    --mobile-tabs-height: 56px;
+    --mobile-tabs-height: 100px;
     min-height: 100vh;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
@@ -77,7 +77,7 @@
   .sidebar-foot .muted { @apply text-slate-300; }
   .mobile-tabs {
     @apply fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-panel;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     min-height: calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom, 0px));
     padding: 6px calc(4px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px));
   }
@@ -117,6 +117,18 @@
   .login-card .brand { @apply mb-10; }
   .login-card form { @apply mb-4 mt-6 grid; grid-template-columns: minmax(0, 1fr); }
   .card { @apply overflow-hidden rounded-xl border border-line bg-panel shadow-xs; }
+  .model-controls-card { overflow: visible; }
+  .fixing-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+  .model-select { position: relative; width: min(100%, 30rem); min-width: 0; }
+  .model-select input { width: 100%; }
+  .model-options { position: absolute; z-index: 30; left: 0; right: 0; margin: 0.25rem 0 0; padding: 0.25rem;
+    list-style: none; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 0.5rem; background: var(--surface); box-shadow: 0 8px 24px #0002; }
+  .model-option { padding: 0.65rem; border-radius: 0.25rem; cursor: pointer; overflow-wrap: anywhere; }
+  .model-option strong, .model-option code, .model-option span { display: block; }
+  .model-option code { font-size: 0.75rem; color: var(--muted); }
+  .model-option.active, .model-option:hover { background: var(--accent-soft); }
+  .model-option[aria-disabled="true"] { opacity: 0.65; cursor: not-allowed; }
   .card-heading { @apply flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4; }
   .stat { @apply rounded-xl border border-line bg-panel p-5; }
   .stat dt { @apply text-sm text-muted; }

@@ -1,6 +1,6 @@
 import type { Schema } from './types'
 import { ApiError } from './errors'
-import { idPath, isOpaqueId } from './identifiers'
+import { idPath, isModelReference, isOpaqueId } from './identifiers'
 
 export type ControlSpec =
   | { readonly kind: 'start'; readonly resource: Readonly<Schema<'StartInput'>> }
@@ -8,6 +8,7 @@ export type ControlSpec =
   | { readonly kind: 'reset_budget'; readonly projectId: number; readonly mrId: number }
   | { readonly kind: 'hold'; readonly runtimeId: string }
   | { readonly kind: 'pipeline_switch'; readonly runtimeId: string; readonly epoch: number; readonly enabled: boolean }
+  | { readonly kind: 'set_default_model'; readonly model: string; readonly revision: number }
 
 export interface ControlIntent { readonly key: string; readonly spec: ControlSpec; readonly principalId: string }
 
@@ -19,9 +20,21 @@ export function newControlIntent(spec: ControlSpec, principalId: string, key: st
     idPath(spec.resource.project_id)
     idPath(spec.resource.resource_iid)
     if (!['issue', 'merge_request'].includes(spec.resource.resource_type)) throw new ApiError(0, 'invalid_intent', 'Choose an issue or merge request.')
+    if (spec.resource.model !== undefined && !isModelReference(spec.resource.model)) throw new ApiError(0, 'invalid_intent', 'Choose a cataloged LiteLLM fixing model.')
+    if (spec.resource.resume_from_job_id !== undefined) {
+      idPath(spec.resource.resume_from_job_id)
+      if (spec.resource.model !== undefined) throw new ApiError(0, 'invalid_intent', 'Continuations inherit their original model; no override is allowed.')
+    }
     frozen = Object.freeze({ kind: 'start', resource: Object.freeze({
       project_id: spec.resource.project_id, resource_type: spec.resource.resource_type, resource_iid: spec.resource.resource_iid,
+      ...(spec.resource.model === undefined ? {} : { model: spec.resource.model }),
+      ...(spec.resource.resume_from_job_id === undefined ? {} : { resume_from_job_id: spec.resource.resume_from_job_id }),
     }) })
+  } else if (spec.kind === 'set_default_model') {
+    if (!isModelReference(spec.model) || !Number.isSafeInteger(spec.revision) || spec.revision < 0) {
+      throw new ApiError(0, 'invalid_intent', 'Choose a cataloged fixing model and the observed settings revision.')
+    }
+    frozen = Object.freeze({ kind: 'set_default_model', model: spec.model, revision: spec.revision })
   } else if (spec.kind === 'pipeline_switch') {
     if (!isOpaqueId(spec.runtimeId) || !Number.isSafeInteger(spec.epoch) || spec.epoch < 0 || typeof spec.enabled !== 'boolean') {
       throw new ApiError(0, 'invalid_intent', 'Select the observed Runtime and pipeline switch epoch.')
@@ -41,6 +54,7 @@ export function newControlIntent(spec: ControlSpec, principalId: string, key: st
 }
 
 export function intentTarget(spec: ControlSpec): string {
+  if (spec.kind === 'set_default_model') return `Default fixing model → ${spec.model} · revision ${spec.revision}`
   if (spec.kind === 'pipeline_switch') return `Runtime ${spec.runtimeId} · pipeline Autofix ${spec.enabled ? 'On' : 'Off'} · epoch ${spec.epoch}`
   if (spec.kind === 'hold') return `Runtime ${spec.runtimeId} · Automation Hold`
   return spec.kind === 'start' ? `Project #${spec.resource.project_id} · ${spec.resource.resource_type === 'issue' ? 'Issue #' : 'MR !'}${spec.resource.resource_iid}`

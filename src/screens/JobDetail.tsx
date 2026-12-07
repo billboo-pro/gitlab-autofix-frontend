@@ -56,6 +56,14 @@ function JobView({ id }: { id: number }) {
         <div className="card-heading"><h2 id="job-summary-heading">Execution summary</h2><Badge value={job.execution_mode} /></div>
         <dl className="facts p-5 lg:grid-cols-3">
           <div><dt>Job lifecycle</dt><dd><Badge value={job.lifecycle} /></dd></div>
+          <div><dt>Fixing model</dt><dd><code>{job.model_selection?.model ?? 'Not recorded'}</code>
+            {job.model_selection?.name && <div className="small muted">{job.model_selection.name}</div>}</dd></div>
+          <div><dt>Model selection</dt><dd>{job.model_selection?.source === 'default' ? 'Shared default at queue admission'
+            : job.model_selection?.source === 'explicit' ? 'Specified in the queue request'
+            : job.model_selection?.source === 'inherited' ? 'Inherited from preserved work'
+            : job.model_selection?.source === 'observed' ? 'Observed historical model; selection time not recorded' : 'Not recorded'}
+            {job.model_selection?.source_job_id && <div><Link to={`/jobs/${job.model_selection.source_job_id}`}>Source job #{job.model_selection.source_job_id}</Link></div>}</dd></div>
+          <div><dt>Model selected at</dt><dd><Timestamp value={job.model_selection?.selected_at} /></dd></div>
           <div><dt>Lifecycle meaning</dt><dd>{lifecycleMeaning({ lifecycle: job.lifecycle, outcome: job.outcome, phase: job.progress.phase, externalReviewPending: data.publication.external_review_pending === true || job.external_review_pending === true }) ?? 'Not determined'}</dd></div>
           <div><dt>Execution outcome</dt><dd>{job.outcome ? <Badge value={job.outcome} tone={job.outcome === 'canceled' || job.outcome === 'needs_human' ? 'warn' : undefined} /> : 'Not terminal'}</dd></div>
           <div><dt>Cancellation request</dt><dd>{job.cancel_requested ? 'Requested — not proof of stopping' : 'Not requested'}</dd></div>
@@ -65,7 +73,7 @@ function JobView({ id }: { id: number }) {
           <div><dt>Human review required</dt><dd>{job.attention.requires_human_review === null ? 'Unknown' : job.attention.requires_human_review ? 'Yes — acknowledgment does not resolve it' : 'Not required'}</dd></div>
           <div><dt>Attention acknowledgment</dt><dd>{job.attention.acknowledged ? 'Seen — not resolved' : 'Not acknowledged'}<div><Timestamp value={job.attention.acknowledged_at} /></div></dd></div>
         </dl>
-        <div className="px-5 pb-5"><JobControls job={job} stale={query.stale || !!query.error} /></div>
+        <div className="px-5 pb-5"><p className="small muted">The fixing model is read-only for this job and its continuations. Attribution does not prove an LLM ran; usage is recorded separately. Summarization is managed independently.</p><JobControls job={job} stale={query.stale || !!query.error} /></div>
       </section>
       <div className="mb-6 grid gap-6 xl:grid-cols-2">
         <section className="card" aria-labelledby="context-heading"><div className="card-heading"><h2 id="context-heading">Observed GitLab context</h2></div><div className="p-5">

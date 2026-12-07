@@ -5,6 +5,8 @@ import { parseId } from '../api/identifiers'
 import { useAuth } from '../auth/useAuth'
 import { usePolling } from '../data/usePolling'
 import { useSoleProject } from '../data/useSoleProject'
+import { useFixingModelSelection, useModels } from '../data/useModels'
+import ModelSelect from '../ui/ModelSelect'
 import { useControls } from '../controls/useControls'
 import { useAutomation } from '../controls/useAutomation'
 import JobControls from '../controls/JobControls'
@@ -47,14 +49,20 @@ function IssueControls({ issue, stale, jobStale }: { issue: Schema<'ReadyIssue'>
   const auth = useAuth()
   const automation = useAutomation()
   const { controller } = useControls()
+  const model = useFixingModelSelection()
   const isBlocked = issue.blocker_status === 'blocked'
   const disabled = stale || isBlocked || !issue.can_run || !automation.changesAllowed || auth.stale || auth.pending || controller.blocked
   const blockReason = issue.run_block_reason ?? (isBlocked ? 'Issue is blocked by open prerequisites.' : null)
   return <>
-    <button type="button" disabled={disabled} aria-label={`Queue fix: issue #${issue.issue_iid}`}
-      onClick={() => controller.begin({ kind: 'start', resource: { project_id: issue.project_id, resource_type: 'issue', resource_iid: issue.issue_iid } },
-        'Confirm Queue fix', `Request a fresh job for issue #${issue.issue_iid}. The backend rechecks assignment, readiness, scope and the current target before admitting work. This does not resume an old agent or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
+    <div className="fixing-controls">
+      <ModelSelect context={`issue #${issue.issue_iid}`} items={model.catalog.data?.items ?? []} value={model.model}
+        onChange={model.setModel} disabled={disabled || !model.selectable} />
+      <button type="button" disabled={disabled || !model.ready} aria-label={`Queue fix: issue #${issue.issue_iid}`}
+        onClick={() => controller.begin({ kind: 'start', resource: { project_id: issue.project_id, resource_type: 'issue', resource_iid: issue.issue_iid, model: model.model } },
+          'Confirm Queue fix', `Request a fresh job for issue #${issue.issue_iid}. Fixing model: ${model.model}. The backend rechecks assignment, readiness, scope and the current target before admitting work. This does not resume an old agent or release Automation Hold.`, 'Queue fix')}>Queue fix</button>
+    </div>
     {blockReason && <p className="small muted mt-3 mb-0">{blockReason}</p>}
+    {issue.job && <p className="small muted mt-3 mb-0" title={issue.job.model_selection?.model ?? undefined}>Recorded job model: <code>{issue.job.model_selection?.name ?? issue.job.model_selection?.model ?? 'Not recorded'}</code></p>}
     {issue.job && <JobControls job={issue.job} stale={jobStale} />}
   </>
 }
@@ -64,6 +72,7 @@ function Inventory({ projectId, page, blockerStatus, onBlockerStatus, onPage }: 
   onBlockerStatus: (status: BlockerStatusFilter) => void; onPage: (page: number) => void
 }) {
   const { client } = useAuth()
+  const models = useModels()
   const load = useCallback((signal: AbortSignal) => client.readyIssues(projectId, page, signal), [client, projectId, page])
   const query = usePolling(load)
   const data = query.data
@@ -83,12 +92,14 @@ function Inventory({ projectId, page, blockerStatus, onBlockerStatus, onPage }: 
       </div>
     </section>
     <QueryStatus query={query} label="ready issues" />
+    <QueryStatus query={models.catalog} label="fixing models" />
+    <QueryStatus query={models.settings} label="shared model settings" />
     {data && <>
       <p className={`notice mb-6 ${data.stale ? 'warn' : ''}`} role="status">{data.reason ?? 'Shared ready-issue metadata snapshot; controls independently recheck assignment, readiness and scope.'}
         <span className="block small mt-2">GitLab checked: <Timestamp value={data.gitlab_observed_at} /> · <Badge value={data.availability} /></span></p>
       {data.items.length === 0 ? <Empty>{data.availability === 'unavailable' ? 'No ready-issue snapshot is available. Held startup does not contact GitLab.' : 'No open assigned ready-for-agent issues on this page.'}</Empty>
         : filteredItems.length === 0 ? <Empty>No ready issues on this page match blocker status: {blockerStatus === 'blocked' ? 'Blocked' : blockerStatus === 'unblocked' ? 'Unblocked' : 'None'}.</Empty>
-        : <div className="grid gap-5" aria-label="Ready issues">{filteredItems.map((issue) => <section className="card" key={`${issue.project_id}:${issue.issue_iid}`} aria-labelledby={`issue-${issue.issue_iid}-heading`}>
+        : <div className="grid gap-5" aria-label="Ready issues">{filteredItems.map((issue) => <section className="card model-controls-card" key={`${issue.project_id}:${issue.issue_iid}`} aria-labelledby={`issue-${issue.issue_iid}-heading`}>
           <div className="card-heading"><h2 id={`issue-${issue.issue_iid}-heading`}>Issue #{issue.issue_iid} · <span>{issue.title}</span></h2><Badge value={issue.readiness} /></div>
           <div className="p-5"><dl className="facts lg:grid-cols-3">
             <div><dt>Assigned owner</dt><dd>#{issue.assigned_owner_id ?? 'unknown'}</dd></div>

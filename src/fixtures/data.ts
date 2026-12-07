@@ -30,6 +30,7 @@ export function createJobFixtures(): Map<number, Schema<'JobDetail'>> {
       progress: { phase: 'agent', phase_observed_at: at(60), process_started_at: at(60), last_output_at: at(5) },
       attention: { requires_human_review: null, acknowledged: false, acknowledged_at: null },
       cancel_requested: false, can_cancel: true,
+      model_selection: { model: 'litellm/tencent-kimi-k3.1-pro', name: 'Kimi K3.1 Pro', source: 'explicit', source_job_id: null, selected_at: at(90) },
     },
     execution_target: { project_id: 123, merge_request_iid: 68, source_branch: 'fix/timeout', target_branch: 'main',
       source_revision: '4444444444444444444444444444444444444444', work_kind: 'coding', observed_at: at(70) },
@@ -45,6 +46,7 @@ export function createJobFixtures(): Map<number, Schema<'JobDetail'>> {
     context: { observed_at: at(15), project_path: 'demo/project', title: 'Add pagination to project search',
       web_url: 'https://gitlab.example.test/demo/project/-/issues/91' },
     progress: { phase: null, phase_observed_at: null, process_started_at: null, last_output_at: null },
+    model_selection: { model: 'litellm/tencent-kimi-k3.1-pro', name: 'Kimi K3.1 Pro', source: 'default', source_job_id: null, selected_at: at(15) },
   }
   queued.execution_target = null
 

@@ -23,3 +23,6 @@ export function opaquePath(value: string): string {
   }
   return encodeURIComponent(value)
 }
+export function isModelReference(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 512 && /^litellm\/[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(value)
+}
